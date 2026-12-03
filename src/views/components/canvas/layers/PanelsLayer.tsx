@@ -157,6 +157,7 @@ export const PanelsLayer: React.FC<PanelsLayerProps> = React.memo(
             onClick={(e) => {
               if (wasDraggingRecentlyRef.current()) return;
               if (isInteractionInterceptedRef.current && !isConnectingConduit) {
+                e.stopPropagation();
                 triggerPlacementRef.current(e.clientX, e.clientY);
                 return;
               }
@@ -172,6 +173,7 @@ export const PanelsLayer: React.FC<PanelsLayerProps> = React.memo(
             onDoubleClick={(e) => {
               if (wasDraggingRecentlyRef.current()) return;
               if (isCalibratingUnderlay || isAddingDimension) {
+                e.stopPropagation();
                 triggerPlacementRef.current(e.clientX, e.clientY);
                 return;
               }

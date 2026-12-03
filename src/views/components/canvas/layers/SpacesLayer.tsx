@@ -100,6 +100,7 @@ export const SpacesLayer: React.FC<SpacesLayerProps> = React.memo(
             onClick={(e) => {
               if (wasDraggingRecentlyRef.current()) return;
               if (isInteractionInterceptedRef.current) {
+                e.stopPropagation();
                 triggerPlacementRef.current(e.clientX, e.clientY);
                 return;
               }

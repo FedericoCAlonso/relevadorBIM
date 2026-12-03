@@ -198,6 +198,7 @@ export const ElectricalElementsLayer: React.FC<ElectricalElementsLayerProps> = R
             onClick={(e) => {
               if (wasDraggingRecentlyRef.current()) return;
               if (isInteractionInterceptedRef.current) {
+                e.stopPropagation();
                 triggerPlacementRef.current(e.clientX, e.clientY);
                 return;
               }
@@ -207,6 +208,7 @@ export const ElectricalElementsLayer: React.FC<ElectricalElementsLayerProps> = R
             onDoubleClick={(e) => {
               if (wasDraggingRecentlyRef.current()) return;
               if (isCalibratingUnderlay || isAddingDimension) {
+                e.stopPropagation();
                 triggerPlacementRef.current(e.clientX, e.clientY);
                 return;
               }

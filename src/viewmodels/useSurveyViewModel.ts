@@ -7,7 +7,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import { useProjectStore } from './useProjectStore';
 import { getWallAngleDeg, type WallJustification } from '../models/architecture/Wall';
 import type { OpeningType, OpeningSwing } from '../models/architecture/Opening';
@@ -395,9 +395,11 @@ export function useSurveyViewModel() {
   const [movingSpaceId, setMovingSpaceId] = useState<string | null>(null);
   const [movingBasePoint, setMovingBasePoint] = useState<{ x: number; y: number } | null>(null);
   const [movingAnchorPreset, setMovingAnchorPreset] = useState<SpaceAnchorPreset | 'custom' | null>(null);
+  const moveSpaceCommittedRef = useRef(false);
 
   const startMovingSpace = useCallback(
     (spaceId: string, initialAnchorPreset?: SpaceAnchorPreset) => {
+      moveSpaceCommittedRef.current = false;
       setIsMovingSpace(true);
       setMovingSpaceId(spaceId);
 
@@ -436,6 +438,7 @@ export function useSurveyViewModel() {
   );
 
   const cancelMovingSpace = useCallback(() => {
+    moveSpaceCommittedRef.current = false;
     setIsMovingSpace(false);
     setMovingSpaceId(null);
     setMovingBasePoint(null);
@@ -444,13 +447,15 @@ export function useSurveyViewModel() {
 
   const handleMoveSpaceCanvasClick = useCallback(
     (worldX: number, worldY: number) => {
-      if (!isMovingSpace || !movingSpaceId) return;
+      if (!isMovingSpace || !movingSpaceId || moveSpaceCommittedRef.current) return;
 
       if (!movingBasePoint) {
         // Primer clic fija el punto base libre
         setMovingBasePoint({ x: Number(worldX.toFixed(3)), y: Number(worldY.toFixed(3)) });
         setMovingAnchorPreset('custom');
       } else {
+        // Guard síncrono anti-doble ejecución en el mismo evento de clic
+        moveSpaceCommittedRef.current = true;
         // Segundo clic fija la posición de destino y aplica la traslación
         const delta = {
           x: Number((worldX - movingBasePoint.x).toFixed(3)),

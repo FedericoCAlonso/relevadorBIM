@@ -188,6 +188,7 @@ export const WallsLayer: React.FC<WallsLayerProps> = React.memo(
                 if (wasDraggingRecentlyRef.current()) return;
                 if (isInteractionInterceptedRef.current) {
                   // Modo inserción de elemento eléctrico o conexión de cañerías / mover espacio
+                  e.stopPropagation();
                   triggerPlacementRef.current(e.clientX, e.clientY);
                   return;
                 }
