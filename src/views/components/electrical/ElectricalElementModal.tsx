@@ -158,7 +158,15 @@ export const ElectricalElementModal: React.FC<ElectricalElementModalProps> = ({
   const attributes = element.attributes || [];
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Propiedades de Boca Eléctrica"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in duration-150"
+    >
       <div className="bg-white w-full sm:max-w-lg max-h-[92vh] sm:max-h-[85vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-slate-200">
         {/* Cabecera */}
         <div className="flex items-center justify-between p-4 border-b border-slate-100 bg-slate-50/80">
@@ -181,7 +189,8 @@ export const ElectricalElementModal: React.FC<ElectricalElementModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl transition-colors"
+            aria-label="Cerrar propiedades de boca"
+            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -658,28 +667,34 @@ export const ElectricalElementModal: React.FC<ElectricalElementModalProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                  {catalogs.heightPresets.map((hp) => {
-                    const isSelected = Math.abs(element.heightZ - hp.meters) < 0.02;
-                    return (
-                      <button
-                        key={hp.id}
-                        type="button"
-                        onClick={() => setElementProperties(element.id, { heightZ: hp.meters })}
-                        className={`px-2 py-1.5 rounded-xl border text-center transition-all ${
-                          isSelected
-                            ? 'bg-blue-600 text-white border-blue-600 font-bold shadow-sm'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                        }`}
-                      >
-                        <div className="text-[11px] font-mono leading-tight">{hp.meters.toFixed(2)}m</div>
-                        <div className={`text-[9px] truncate ${isSelected ? 'text-blue-100' : 'text-slate-400'}`}>
-                          {hp.description}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                {element.placement !== 'ceiling' ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                    {catalogs.heightPresets.map((hp) => {
+                      const isSelected = Math.abs(element.heightZ - hp.meters) < 0.02;
+                      return (
+                        <button
+                          key={hp.id}
+                          type="button"
+                          onClick={() => setElementProperties(element.id, { heightZ: hp.meters })}
+                          className={`px-2 py-1.5 rounded-xl border text-center transition-all ${
+                            isSelected
+                              ? 'bg-blue-600 text-white border-blue-600 font-bold shadow-sm'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          <div className="text-[11px] font-mono leading-tight">{hp.meters.toFixed(2)}m</div>
+                          <div className={`text-[9px] truncate ${isSelected ? 'text-blue-100' : 'text-slate-400'}`}>
+                            {hp.description}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-500">
+                    Montaje en cielorraso / losa (altura libre sobre piso terminado).
+                  </p>
+                )}
               </div>
 
               {/* 3. Ubicación y Geometría en Pared / Piso / Techo */}
@@ -776,29 +791,33 @@ export const ElectricalElementModal: React.FC<ElectricalElementModalProps> = ({
                   </div>
                 </div>
 
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Letra de Retorno:</label>
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="text"
-                      maxLength={3}
-                      value={element.returnRef || ''}
-                      onChange={(e) => setElementProperties(element.id, { returnRef: e.target.value })}
-                      placeholder="Ej: a"
-                      className="w-14 px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-center font-mono font-bold text-xs uppercase"
-                    />
-                    {['a', 'b', 'c'].map((letra) => (
-                      <button
-                        key={letra}
-                        type="button"
-                        onClick={() => setElementProperties(element.id, { returnRef: letra })}
-                        className="flex-1 py-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl font-mono text-xs font-bold uppercase"
-                      >
-                        {letra}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                {!element.isPanel &&
+                  !element.symbolId.includes('toma') &&
+                  !element.symbolId.includes('enchufe') && (
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Letra de Retorno:</label>
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="text"
+                          maxLength={3}
+                          value={element.returnRef || ''}
+                          onChange={(e) => setElementProperties(element.id, { returnRef: e.target.value })}
+                          placeholder="Ej: a"
+                          className="w-14 px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-center font-mono font-bold text-xs uppercase"
+                        />
+                        {['a', 'b', 'c'].map((letra) => (
+                          <button
+                            key={letra}
+                            type="button"
+                            onClick={() => setElementProperties(element.id, { returnRef: letra })}
+                            className="flex-1 py-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl font-mono text-xs font-bold uppercase"
+                          >
+                            {letra}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Alimentación:</label>
@@ -854,7 +873,7 @@ export const ElectricalElementModal: React.FC<ElectricalElementModalProps> = ({
             <div className="flex items-center justify-between">
               <div>
                 <label className="font-bold text-slate-700 block">
-                  Mediciones de Campo y Propiedades (Array Clave-Valor):
+                  Mediciones de Campo y Ensayos:
                 </label>
                 <span className="text-[10px] text-slate-500">
                   Valores de instrumental (PAT, tensión, aislación) o datos técnicos ({attributes.length})
@@ -887,7 +906,7 @@ export const ElectricalElementModal: React.FC<ElectricalElementModalProps> = ({
 
             {attributes.length === 0 ? (
               <div className="p-3 bg-white border border-dashed border-slate-200 rounded-xl text-center text-slate-400 text-[11px]">
-                El array está vacío por defecto. Tocá <strong>+ Agregar</strong> para añadir propiedades técnicas libres.
+                Sin mediciones registradas todavía. Tocá <strong>+ Agregar</strong> para anotar ensayos o datos técnicos.
               </div>
             ) : (
               <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">

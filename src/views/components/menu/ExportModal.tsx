@@ -75,11 +75,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   const handleOpenCotizador = () => {
-    window.open('https://cotizadorieba.web.app', '_blank');
+    window.open('https://cotizadorieba.web.app', '_blank', 'noopener,noreferrer');
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Exportaciones y Salidas Técnicas"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in duration-150"
+    >
       <div className="bg-white w-full sm:max-w-md max-h-[92vh] sm:max-h-[88vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-slate-200">
         {/* Cabecera */}
         <div className="flex items-center justify-between p-4 border-b border-slate-100 bg-slate-50/80">
@@ -99,7 +107,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-full transition-colors"
+            aria-label="Cerrar exportaciones"
+            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-full transition-colors cursor-pointer"
           >
             <X size={20} />
           </button>
@@ -297,7 +306,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               )}
               <button
                 type="button"
-                onClick={() => exportReportCsv(';')}
+                onClick={() => exportReportCsv(csvDelimiter)}
                 className="flex items-center gap-1 px-3 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold rounded-xl shadow-xs transition-all cursor-pointer"
               >
                 <Download size={14} />

@@ -28,14 +28,38 @@ export const ComputoModal: React.FC<ComputoModalProps> = ({ isOpen, onClose }) =
 
   if (!isOpen) return null;
 
-  const handleCopyJSON = () => {
-    navigator.clipboard.writeText(JSON.stringify(computo, null, 2));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyJSON = async () => {
+    const payload = JSON.stringify(computo, null, 2);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(payload);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = payload;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Fallo silencioso controlado en entornos sin permisos de portapapeles
+    }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Cómputo Métrico de Materiales"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in"
+    >
       <div className="bg-white rounded-2xl p-5 max-w-lg w-full shadow-2xl border border-slate-200 flex flex-col max-h-[90vh]">
         {/* Encabezado */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">

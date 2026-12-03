@@ -72,8 +72,8 @@ export const CanvasModeBanners: React.FC<CanvasModeBannersProps> = React.memo(
     hasProvisionalSquareBox,
     onConfirmProvisionalSampleBox,
     onCancelProvisionalSampleBox,
-    isSamplingPattern,
-    onCancelSamplingPattern
+    isSamplingPattern: _isSamplingPattern,
+    onCancelSamplingPattern: _onCancelSamplingPattern
   }) => (
     <>
       {/* 1. Banner superior cuando se conecta cañería (visible en escritorio) */}
@@ -292,27 +292,6 @@ export const CanvasModeBanners: React.FC<CanvasModeBannersProps> = React.memo(
               }}
               className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] rounded-full border border-slate-600 transition-colors cursor-pointer"
               title="Cancelar ajuste (Esc)"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* 7. Banner superior durante selección con recuadro para detectar símbolos */}
-      {isSamplingPattern && !isAdjustingSampleBox && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 pointer-events-auto bg-slate-900/95 backdrop-blur-md text-white pl-4 pr-2 py-1.5 rounded-full shadow-xl border border-cyan-500/50 flex items-center gap-2.5 text-xs font-semibold animate-in fade-in slide-in-from-top-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping" />
-          <span>🎯 Arrastrá un recuadro sobre el símbolo del plano para detectarlo en toda la planta</span>
-          {onCancelSamplingPattern && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onCancelSamplingPattern();
-              }}
-              className="ml-1 px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] border border-slate-600 transition-colors cursor-pointer"
-              title="Cancelar detección"
             >
               ✕
             </button>

@@ -114,7 +114,15 @@ export const SpaceEditModal: React.FC<SpaceEditModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Propiedades del Ambiente"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in duration-200"
+    >
       <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 p-5 space-y-4 max-h-[92vh] overflow-y-auto">
         {/* Cabecera */}
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -128,7 +136,9 @@ export const SpaceEditModal: React.FC<SpaceEditModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Cerrar propiedades del ambiente"
             className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
           >
             <X size={18} />
@@ -641,14 +651,14 @@ export const SpaceEditModal: React.FC<SpaceEditModalProps> = ({
           <span>ELIMINAR AMBIENTE (PRESERVA MUROS COMPARTIDOS)</span>
         </button>
 
-        {/* Botón de Guardar / Aceptar */}
+        {/* Botón de Cerrar (los cambios se aplican en tiempo real) */}
         <button
           type="button"
           onClick={onClose}
           className="w-full py-3 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm rounded-xl shadow-md flex items-center justify-center gap-2 transition-all mt-1 cursor-pointer"
         >
           <Check size={16} strokeWidth={2.5} />
-          <span>GUARDAR CAMBIOS</span>
+          <span>LISTO · CERRAR</span>
         </button>
       </div>
     </div>

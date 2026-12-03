@@ -126,9 +126,22 @@ export const MainMenuModal: React.FC<MainMenuModalProps> = ({
     e.target.value = '';
   };
 
+  const activeLevelName =
+    project.levels.find((l) => l.id === project.activeLevelId)?.name ||
+    project.levels[0]?.name ||
+    'Planta Baja';
+
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in duration-150">
-      <div className="bg-white w-full sm:max-w-md max-h-[92vh] sm:max-h-[85vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-slate-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Menú principal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in duration-150"
+    >
+      <div className="bg-white w-full sm:max-w-md max-h-[92vh] sm:max-h-[85vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 animate-in slide-in-from-bottom sm:zoom-in-95">
         {/* Cabecera */}
         <div className="flex items-center justify-between p-4 border-b border-slate-100 bg-slate-50/80">
           <div className="flex items-center gap-3">
@@ -140,14 +153,15 @@ export const MainMenuModal: React.FC<MainMenuModalProps> = ({
                 {project.meta.name || 'RelevadorBIM'}
               </h3>
               <p className="text-[11px] text-slate-500">
-                {project.levels[0]?.name || 'Planta Baja'} · {project.walls.length} muros · {project.electricalElements.length} bocas
+                {activeLevelName} · {project.walls.length} muros · {project.electricalElements.length} bocas
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-full transition-colors"
+            aria-label="Cerrar menú principal"
+            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-full transition-colors cursor-pointer"
           >
             <X size={20} />
           </button>

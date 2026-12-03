@@ -145,8 +145,16 @@ export const SurveyActionSheets: React.FC<SurveyActionSheetsProps> = ({
         const wallLen = getWallLength(selectedWall, verticesMap);
 
         return (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
-            <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 max-w-sm w-full shadow-2xl border border-slate-200 space-y-3.5">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Modificar Pared"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsEditingWallMobile(false);
+            }}
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in"
+          >
+            <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 max-w-sm w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 space-y-3.5 animate-in slide-in-from-bottom sm:zoom-in-95">
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                 <div className="flex items-center gap-2">
                   <div className="p-1.5 bg-blue-100 rounded-lg text-blue-700">
@@ -155,8 +163,10 @@ export const SurveyActionSheets: React.FC<SurveyActionSheetsProps> = ({
                   <h3 className="text-sm font-bold text-slate-900">Modificar Pared</h3>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setIsEditingWallMobile(false)}
-                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
+                  aria-label="Cerrar edición de pared"
+                  className="p-2 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
                 >
                   <X size={16} />
                 </button>
@@ -440,8 +450,16 @@ export const SurveyActionSheets: React.FC<SurveyActionSheetsProps> = ({
         };
 
         return (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
-            <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 max-w-sm w-full shadow-2xl border border-slate-200 space-y-3.5">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Gestionar Abertura"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsEditingOpeningMobile(false);
+            }}
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in"
+          >
+            <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 max-w-sm w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 space-y-3.5 animate-in slide-in-from-bottom sm:zoom-in-95">
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                 <div className="flex items-center gap-2">
                   <div className="p-1.5 bg-amber-100 rounded-lg text-amber-800">
@@ -452,8 +470,10 @@ export const SurveyActionSheets: React.FC<SurveyActionSheetsProps> = ({
                   </h3>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setIsEditingOpeningMobile(false)}
-                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
+                  aria-label="Cerrar gestión de abertura"
+                  className="p-2 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
                 >
                   <X size={16} />
                 </button>

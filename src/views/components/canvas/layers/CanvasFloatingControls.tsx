@@ -256,31 +256,34 @@ export const CanvasFloatingControls: React.FC<CanvasFloatingControlsProps> = Rea
         </div>
       ) : (
         <div
-          className="absolute top-3 right-3 flex flex-col gap-1.5 z-10"
+          className="absolute top-3 right-3 flex flex-col gap-2 z-10"
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
         >
           <button
             type="button"
             onClick={onRecenter}
-            className="w-8 h-8 bg-white/90 backdrop-blur-md shadow-md rounded-xl border border-slate-200 flex items-center justify-center text-slate-700 active:scale-95 transition-all"
+            aria-label="Recentrar y encuadrar plano"
+            className="w-11 h-11 bg-white/95 backdrop-blur-md shadow-md rounded-xl border border-slate-200 flex items-center justify-center text-slate-700 active:scale-95 transition-all"
             title="Recentrar y encuadrar plano"
           >
-            <Maximize2 size={15} />
+            <Maximize2 size={18} />
           </button>
 
           {onToggleLockArchitecture && (
             <button
               type="button"
               onClick={onToggleLockArchitecture}
-              className={`w-8 h-8 backdrop-blur-md shadow-md rounded-xl border flex items-center justify-center active:scale-95 transition-all ${
+              aria-label={isArchitectureLocked ? 'Desbloquear arquitectura' : 'Bloquear arquitectura'}
+              aria-pressed={isArchitectureLocked}
+              className={`w-11 h-11 backdrop-blur-md shadow-md rounded-xl border flex items-center justify-center active:scale-95 transition-all ${
                 isArchitectureLocked
                   ? 'bg-amber-600 text-white border-amber-700 shadow-amber-200 ring-2 ring-amber-400'
-                  : 'bg-white/90 text-slate-700 border-slate-200'
+                  : 'bg-white/95 text-slate-700 border-slate-200'
               }`}
               title={isArchitectureLocked ? 'Desbloquear arquitectura' : 'Bloquear arquitectura'}
             >
-              {isArchitectureLocked ? <Lock size={14} /> : <Unlock size={14} />}
+              {isArchitectureLocked ? <Lock size={17} /> : <Unlock size={17} />}
             </button>
           )}
 
@@ -288,10 +291,12 @@ export const CanvasFloatingControls: React.FC<CanvasFloatingControlsProps> = Rea
             <button
               type="button"
               onClick={onToggleOrtho}
-              className={`w-8 h-8 backdrop-blur-md shadow-md rounded-xl border flex items-center justify-center active:scale-95 transition-all text-xs font-bold ${
+              aria-label={isOrthoMode ? 'Desactivar modo ortogonal' : 'Activar modo ortogonal'}
+              aria-pressed={isOrthoMode}
+              className={`w-11 h-11 backdrop-blur-md shadow-md rounded-xl border flex items-center justify-center active:scale-95 transition-all text-sm font-bold ${
                 isOrthoMode
                   ? 'bg-blue-600 text-white border-blue-700 shadow-blue-200 ring-2 ring-blue-400'
-                  : 'bg-white/90 text-slate-700 border-slate-200'
+                  : 'bg-white/95 text-slate-700 border-slate-200'
               }`}
               title={isOrthoMode ? 'Modo Ortogonal ACTIVO (⟂)' : 'Modo Ortogonal (⟂)'}
             >
@@ -303,10 +308,11 @@ export const CanvasFloatingControls: React.FC<CanvasFloatingControlsProps> = Rea
             <button
               type="button"
               onClick={onToggleAddingDimension}
-              className="w-8 h-8 bg-blue-600 text-white border border-blue-700 shadow-md rounded-xl flex items-center justify-center active:scale-95 transition-all"
+              aria-label="Cancelar cota libre"
+              className="w-11 h-11 bg-blue-600 text-white border border-blue-700 shadow-md rounded-xl flex items-center justify-center active:scale-95 transition-all"
               title="Cancelar cota libre"
             >
-              <DraftingCompass size={15} />
+              <DraftingCompass size={18} />
             </button>
           )}
 
@@ -314,14 +320,16 @@ export const CanvasFloatingControls: React.FC<CanvasFloatingControlsProps> = Rea
             <button
               type="button"
               onClick={onToggleSnap}
-              className={`w-8 h-8 backdrop-blur-md shadow-md rounded-xl border flex items-center justify-center active:scale-95 transition-all ${
+              aria-label={isSnapEnabled ? 'Desactivar snap magnético' : 'Activar snap magnético'}
+              aria-pressed={isSnapEnabled}
+              className={`w-11 h-11 backdrop-blur-md shadow-md rounded-xl border flex items-center justify-center active:scale-95 transition-all ${
                 isSnapEnabled
                   ? 'bg-blue-600 text-white border-blue-700 shadow-blue-200'
-                  : 'bg-white/90 text-slate-400 border-slate-200'
+                  : 'bg-white/95 text-slate-400 border-slate-200'
               }`}
               title="Snap magnético"
             >
-              <span className="text-xs select-none">🧲</span>
+              <span className="text-sm select-none" aria-hidden="true">🧲</span>
             </button>
           )}
         </div>

@@ -81,7 +81,7 @@ const VoiceAssistantModal = lazy(() =>
   import('./views/components/nlp/VoiceAssistantModal').then((m) => ({ default: m.VoiceAssistantModal }))
 );
 import { getSymbolById } from './models/electrical/symbolsLib';
-import { X, Mic } from 'lucide-react';
+import { X } from 'lucide-react';
 
 export function App() {
   const isDesktop = useMediaQuery('(min-width: 1024px)');
@@ -1242,22 +1242,7 @@ export function App() {
         {isCeilingPlanOpen && <CeilingPlanModal />}
       </Suspense>
 
-      {/* 15. Botón Flotante del Asistente de Voz / Dictado (Ctrl+K) */}
-      <button
-        type="button"
-        onClick={() => voiceAssistant.setIsModalOpen(true)}
-        className={`fixed z-30 flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-cyan-600 to-sky-500 text-white shadow-xl shadow-cyan-500/25 hover:scale-105 active:scale-95 transition-all border border-cyan-400/40 cursor-pointer ${
-          isDesktop
-            ? 'bottom-6 right-6'
-            : 'bottom-[calc(14.5rem+env(safe-area-inset-bottom,0px))] right-3.5'
-        }`}
-        title="Asistente de Voz y Dictado (Ctrl+K)"
-        aria-label="Abrir Asistente de Voz"
-      >
-        <Mic className="h-5 w-5 sm:h-6 sm:w-6" />
-      </button>
-
-      {/* 16. Modal y Toast de Voz en Lenguaje Natural */}
+      {/* 16. Modal y Toast de Voz en Lenguaje Natural (accesible desde barra superior, menú y Ctrl+K) */}
       <Suspense fallback={null}>
         <VoiceAssistantModal
           isOpen={voiceAssistant.isModalOpen}

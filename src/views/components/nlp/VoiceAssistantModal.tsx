@@ -95,8 +95,16 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="relative w-full max-w-lg rounded-2xl border border-slate-700/80 bg-slate-900/95 p-6 shadow-2xl text-slate-100">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Asistente de Relevamiento"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-in fade-in"
+    >
+      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-700/80 bg-slate-900/95 p-5 sm:p-6 shadow-2xl text-slate-100 animate-in zoom-in-95">
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -109,8 +117,10 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+            aria-label="Cerrar asistente de relevamiento"
+            className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer"
             title="Cerrar (Esc)"
           >
             <X className="h-5 w-5" />
@@ -208,6 +218,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
                 ? 'border-slate-700 bg-slate-800/40 text-slate-500 hover:border-slate-600'
                 : 'border-cyan-500/40 bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500/20 hover:scale-105'
             }`}
+            aria-label={speech.isListening ? 'Detener dictado por voz' : 'Iniciar dictado por voz'}
             title={
               speech.isListening
                 ? 'Detener micrófono'
@@ -216,7 +227,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
                 : 'Iniciar dictado por voz'
             }
           >
-            {speech.isListening ? <Mic className="h-9 w-9" /> : <MicOff className="h-9 w-9" />}
+            {!speech.isSupported ? <MicOff className="h-9 w-9" /> : <Mic className="h-9 w-9" />}
           </button>
 
           <p className="mt-3 text-xs font-medium text-slate-300">

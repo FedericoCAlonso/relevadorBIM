@@ -908,7 +908,9 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
                       : 'bg-blue-100 text-blue-800 border-blue-300'
                   }`}
                 >
-                  {(selectedElectricalElement.status || 'proyectado').toUpperCase()}
+                  {(selectedElectricalElement.status || 'proyectado') === 'a_reemplazar'
+                    ? 'A REEMPLAZAR'
+                    : (selectedElectricalElement.status || 'proyectado').toUpperCase()}
                 </button>
 
                 <button
@@ -1222,7 +1224,6 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
   // CASO 2: BOTONERA OPERATIVA (Muros vs Eléctrico sin superposiciones)
   // ═════════════════════════════════════════════════════════════════════════
   const symbols = getSymbolsByCategory(activeCategory);
-  const selectedSymDef = selectedSymbolId ? getSymbolById(selectedSymbolId) : null;
 
   return (
     <>
@@ -1501,20 +1502,45 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
       {/* ════════════ MODO 2: CATÁLOGO Y SÍMBOLOS ELÉCTRICOS AEA ════════════ */}
       {dockMode === 'electrical' && (
         <>
-          {/* Categorías AEA */}
-          <div className="flex items-center gap-1 overflow-x-auto scrollbar-none py-0.5 w-full min-w-0">
-            {getPlantaSymbolCategories().map((cat) => (
+          {/* Categorías AEA + Deshacer/Rehacer rápido */}
+          <div className="flex items-center gap-1.5 w-full min-w-0">
+            <div className="flex items-center gap-1 overflow-x-auto scrollbar-none py-0.5 flex-1 min-w-0">
+              {getPlantaSymbolCategories().map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setActiveCategory(cat.id)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors shrink-0 ${
+                    activeCategory === cat.id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {cat.name}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
               <button
-                key={cat.id}
                 type="button"
-                onClick={() => setActiveCategory(cat.id)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors shrink-0 ${
-                  activeCategory === cat.id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
+                onClick={undo}
+                disabled={!canUndo}
+                aria-label="Deshacer última acción"
+                className="w-9 h-9 flex items-center justify-center bg-slate-100 hover:bg-slate-200 active:scale-95 disabled:opacity-30 text-slate-700 rounded-xl border border-slate-300 transition-all"
+                title="Deshacer (Ctrl+Z)"
               >
-                {cat.name}
+                <Undo2 size={15} />
               </button>
-            ))}
+              {canRedo && (
+                <button
+                  type="button"
+                  onClick={redo}
+                  aria-label="Rehacer acción"
+                  className="w-9 h-9 flex items-center justify-center bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 rounded-xl border border-slate-300 transition-all"
+                  title="Rehacer (Ctrl+Y)"
+                >
+                  <Redo2 size={15} />
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Tira horizontal de símbolos */}
@@ -1546,22 +1572,6 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
               );
             })}
           </div>
-
-          {/* Banner de estado al seleccionar una boca */}
-          {selectedSymbolId && (
-            <div className="flex items-center justify-between gap-2 p-1.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 w-full min-w-0">
-              <span className="truncate text-[11px] font-medium min-w-0">
-                📍 Tocá el plano para emplazar: <strong>{selectedSymDef?.label || 'Boca'}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => onSelectSymbol?.(null)}
-                className="px-2 py-0.5 bg-blue-200 hover:bg-blue-300 text-blue-900 rounded-lg text-[10px] font-bold shrink-0 ml-1"
-              >
-                ✕ Cancelar
-              </button>
-            </div>
-          )}
         </>
       )}
     </footer>

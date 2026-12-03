@@ -17,10 +17,71 @@ html, body, #root {
   overflow: hidden;
 }
 
-/* Evita el scroll elástico y gestos indeseados en tablets de obra */
+/* Evita el rebote elástico global manteniendo scroll táctil nativo en modales y drawers.
+ * El bloqueo de gestos del lienzo CAD vive aislado en el contenedor `touch-none` de BimCanvas. */
 body {
   overscroll-behavior: none;
-  touch-action: none;
+}
+
+/* Safe area inferior para iOS/Android con barra de gestos */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * ANIMACIONES DE ENTRADA LIVIANAS (Tailwind v4 sin dependencias externas)
+ * ═══════════════════════════════════════════════════════════════════════════ */
+@keyframes rb-enter {
+  from {
+    opacity: var(--rb-enter-opacity, 1);
+    transform: translate3d(
+        var(--rb-enter-translate-x, 0),
+        var(--rb-enter-translate-y, 0),
+        0
+      )
+      scale(var(--rb-enter-scale, 1));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-in {
+  animation: rb-enter 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fade-in {
+  --rb-enter-opacity: 0;
+}
+.zoom-in-95 {
+  --rb-enter-scale: 0.95;
+}
+.slide-in-from-bottom,
+.slide-in-from-bottom-4 {
+  --rb-enter-translate-y: 1rem;
+}
+.slide-in-from-top-1 {
+  --rb-enter-translate-y: -0.25rem;
+}
+.slide-in-from-top-2 {
+  --rb-enter-translate-y: -0.5rem;
+}
+.animate-fade-in {
+  --rb-enter-opacity: 0;
+  animation: rb-enter 160ms ease-out both;
+}
+.animate-slide-up {
+  --rb-enter-opacity: 0;
+  --rb-enter-translate-y: 0.75rem;
+  animation: rb-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-in,
+  .animate-fade-in,
+  .animate-slide-up {
+    animation: none !important;
+  }
 }
 
 /* Oculta barras de desplazamiento manteniendo funcionalidad de scroll */
