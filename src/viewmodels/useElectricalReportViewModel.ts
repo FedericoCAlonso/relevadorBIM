@@ -27,7 +27,7 @@ import {
   calculateCorrectedAmpacity
 } from '../models/electrical/cableManufacturerCatalog';
 import { calculateVoltageDropPercent } from '../models/electrical/electricalPhysics';
-import { calculateConduitRealLength } from '../models/electrical/conduitMetrics';
+import { resolveConduitEffectiveLengthM } from '../models/electrical/conduitMetrics';
 import { AEA_CALCULATION_CONSTANTS } from '../models/electrical/electricalStandards';
 
 export interface CircuitCalculationReportRow {
@@ -210,18 +210,13 @@ export function computeElectricalReport(project: BuildingProject): ElectricalRep
       for (const c of circuitConduits) {
         const fromEl = elementsMap.get(c.fromElementId) ?? panelsMap.get(c.fromElementId);
         const toEl = elementsMap.get(c.toElementId) ?? panelsMap.get(c.toElementId);
-        const len =
-          c.manualLengthM ||
-          (fromEl && toEl
-            ? calculateConduitRealLength({
-                fromElement: fromEl,
-                toElement: toEl,
-                levelsMap,
-                routingPlane: c.routingPlane,
-                waypoints: c.waypoints,
-                elevationRoute: c.elevationRoute
-              })
-            : 0);
+        const len = resolveConduitEffectiveLengthM({
+          conduit: c,
+          fromElement: fromEl,
+          toElement: toEl,
+          levelsMap,
+          spaces: project.spaces
+        });
         lengthM += len;
       }
       lengthM = Number(lengthM.toFixed(2));
@@ -285,6 +280,7 @@ export function computeElectricalReport(project: BuildingProject): ElectricalRep
     });
 
     // 4. CÁLCULO DE CAÍDA DE TENSIÓN CON IMPEDANCIA COMPLEJA
+    const maxAllowedDeltaVPercent = getMaxAllowedDeltaVPercent(circuit.type);
     const vDrop = calculateVoltageDropPercent({
       currentA: designCurrentA,
       lengthM: lengthM > 0 ? lengthM : 1,
@@ -293,10 +289,10 @@ export function computeElectricalReport(project: BuildingProject): ElectricalRep
       isThreePhase,
       cosPhi,
       resistanceOhmKm: corrected.resistanceOhmKm,
-      reactanceOhmKm: corrected.reactanceOhmKm
+      reactanceOhmKm: corrected.reactanceOhmKm,
+      maxAllowedPercent: maxAllowedDeltaVPercent
     });
 
-    const maxAllowedDeltaVPercent = getMaxAllowedDeltaVPercent(circuit.type);
     const isVoltageDropVerified = lengthM > 0 ? vDrop.deltaVPercent <= maxAllowedDeltaVPercent : true;
     const isThermalVerified =
       designCurrentA <= circuit.breakerAmperageA && circuit.breakerAmperageA <= corrected.correctedAmpacityA;

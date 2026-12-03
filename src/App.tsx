@@ -16,32 +16,67 @@ import { TopStatusBar } from './views/components/survey/TopStatusBar';
 import { ThumbSurveyDock } from './views/components/survey/ThumbSurveyDock';
 import { DesktopSidebar } from './views/components/desktop/DesktopSidebar';
 import { SurveyActionSheets } from './views/components/survey/SurveyActionSheets';
-import { SpaceEditModal } from './views/components/survey/SpaceEditModal';
-import { ComputoModal } from './views/components/survey/ComputoModal';
-import { MainMenuModal } from './views/components/menu/MainMenuModal';
-import { ProjectSettingsModal } from './views/components/menu/ProjectSettingsModal';
-import { ExportModal } from './views/components/menu/ExportModal';
-import { BlueprintPrintModal } from './views/components/print/BlueprintPrintModal';
-import { ElectricalElementModal } from './views/components/electrical/ElectricalElementModal';
-import { ConduitModal } from './views/components/electrical/ConduitModal';
-import { BranchEditModal } from './views/components/electrical/BranchEditModal';
-import { CircuitsModal } from './views/components/electrical/CircuitsModal';
-import { ElectricalReportModal } from './views/components/electrical/ElectricalReportModal';
-import { BatchSelectModal } from './views/components/electrical/BatchSelectModal';
-import { BulkEditModal } from './views/components/electrical/BulkEditModal';
-import { WallElevationModal } from './views/components/architecture/WallElevationModal';
-import { CeilingPlanModal } from './views/components/architecture/CeilingPlanModal';
 import { useWallElevationStore } from './viewmodels/useWallElevationViewModel';
 import { useCeilingPlanStore } from './viewmodels/useCeilingPlanViewModel';
 import { useUnderlaySheetViewModel } from './viewmodels/useUnderlaySheetViewModel';
 import { usePatternDetectorViewModel } from './viewmodels/usePatternDetectorViewModel';
-import { UnderlayCalibrationModal } from './views/components/underlay/UnderlayCalibrationModal';
-import { UnderlayAdjustModal } from './views/components/underlay/UnderlayAdjustModal';
 import { useElectricalViewModel } from './viewmodels/useElectricalViewModel';
 import { useVoiceAssistantViewModel } from './viewmodels/useVoiceAssistantViewModel';
 import { usePwaViewModel } from './viewmodels/usePwaViewModel';
 import { VoiceConfirmationToast } from './views/components/nlp/VoiceConfirmationToast';
 
+// Code-splitting (React.lazy) de modales pesados para reducir el bundle inicial en obra
+const SpaceEditModal = lazy(() =>
+  import('./views/components/survey/SpaceEditModal').then((m) => ({ default: m.SpaceEditModal }))
+);
+const ComputoModal = lazy(() =>
+  import('./views/components/survey/ComputoModal').then((m) => ({ default: m.ComputoModal }))
+);
+const MainMenuModal = lazy(() =>
+  import('./views/components/menu/MainMenuModal').then((m) => ({ default: m.MainMenuModal }))
+);
+const ProjectSettingsModal = lazy(() =>
+  import('./views/components/menu/ProjectSettingsModal').then((m) => ({ default: m.ProjectSettingsModal }))
+);
+const ExportModal = lazy(() =>
+  import('./views/components/menu/ExportModal').then((m) => ({ default: m.ExportModal }))
+);
+const BlueprintPrintModal = lazy(() =>
+  import('./views/components/print/BlueprintPrintModal').then((m) => ({ default: m.BlueprintPrintModal }))
+);
+const ElectricalElementModal = lazy(() =>
+  import('./views/components/electrical/ElectricalElementModal').then((m) => ({ default: m.ElectricalElementModal }))
+);
+const ConduitModal = lazy(() =>
+  import('./views/components/electrical/ConduitModal').then((m) => ({ default: m.ConduitModal }))
+);
+const BranchEditModal = lazy(() =>
+  import('./views/components/electrical/BranchEditModal').then((m) => ({ default: m.BranchEditModal }))
+);
+const CircuitsModal = lazy(() =>
+  import('./views/components/electrical/CircuitsModal').then((m) => ({ default: m.CircuitsModal }))
+);
+const ElectricalReportModal = lazy(() =>
+  import('./views/components/electrical/ElectricalReportModal').then((m) => ({ default: m.ElectricalReportModal }))
+);
+const BatchSelectModal = lazy(() =>
+  import('./views/components/electrical/BatchSelectModal').then((m) => ({ default: m.BatchSelectModal }))
+);
+const BulkEditModal = lazy(() =>
+  import('./views/components/electrical/BulkEditModal').then((m) => ({ default: m.BulkEditModal }))
+);
+const WallElevationModal = lazy(() =>
+  import('./views/components/architecture/WallElevationModal').then((m) => ({ default: m.WallElevationModal }))
+);
+const CeilingPlanModal = lazy(() =>
+  import('./views/components/architecture/CeilingPlanModal').then((m) => ({ default: m.CeilingPlanModal }))
+);
+const UnderlayCalibrationModal = lazy(() =>
+  import('./views/components/underlay/UnderlayCalibrationModal').then((m) => ({ default: m.UnderlayCalibrationModal }))
+);
+const UnderlayAdjustModal = lazy(() =>
+  import('./views/components/underlay/UnderlayAdjustModal').then((m) => ({ default: m.UnderlayAdjustModal }))
+);
 const VoiceAssistantModal = lazy(() =>
   import('./views/components/nlp/VoiceAssistantModal').then((m) => ({ default: m.VoiceAssistantModal }))
 );
@@ -52,6 +87,8 @@ export function App() {
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const voiceAssistant = useVoiceAssistantViewModel();
   const pwa = usePwaViewModel();
+  const isWallElevationOpen = useWallElevationStore((s) => Boolean(s.target));
+  const isCeilingPlanOpen = useCeilingPlanStore((s) => Boolean(s.activeSpaceId));
 
   const {
     project,
@@ -1028,68 +1065,76 @@ export function App() {
         onCloseOpeningModal={() => setShowOpeningModal(false)}
       />
 
-      {/* 5. Modal de Edición de Ambiente (para Móvil: Nombre, Altura h, Superficie) */}
-      <SpaceEditModal
-        spaceId={editingSpaceId}
-        onClose={() => {
-          setEditingSpaceId(null);
-          setSelectedEntity(null);
-        }}
-        onStartDrawingOverhang={(spaceId) => {
-          setEditingSpaceId(null);
-          startDrawingOverhang(spaceId);
-        }}
-        onStartMovingSpace={(spaceId, anchorPreset) => {
-          setEditingSpaceId(null);
-          startMovingSpace(spaceId, anchorPreset);
-        }}
-      />
+      {/* Modales cargados bajo demanda (Code-Splitting) */}
+      <Suspense fallback={null}>
+        {editingSpaceId && (
+          <SpaceEditModal
+            spaceId={editingSpaceId}
+            onClose={() => {
+              setEditingSpaceId(null);
+              setSelectedEntity(null);
+            }}
+            onStartDrawingOverhang={(spaceId) => {
+              setEditingSpaceId(null);
+              startDrawingOverhang(spaceId);
+            }}
+            onStartMovingSpace={(spaceId, anchorPreset) => {
+              setEditingSpaceId(null);
+              startMovingSpace(spaceId, anchorPreset);
+            }}
+          />
+        )}
 
-      {/* 6. Modal de Cómputo Métrico / Cotizador IEBA */}
-      <ComputoModal isOpen={showComputoModal} onClose={() => setShowComputoModal(false)} />
+        {showComputoModal && (
+          <ComputoModal isOpen={showComputoModal} onClose={() => setShowComputoModal(false)} />
+        )}
 
-      {/* Menú Principal Desplegable */}
-      <MainMenuModal
-        isOpen={showMainMenu}
-        onClose={() => setShowMainMenu(false)}
-        onOpenSettings={() => setShowSettingsModal(true)}
-        onOpenExport={() => setShowExportModal(true)}
-        onOpenBlueprintPrint={() => setShowBlueprintPrintModal(true)}
-        onOpenComputo={() => setShowComputoModal(true)}
-        onOpenCircuits={() => setShowCircuitsModal(true)}
-        onOpenElectricalReport={() => setShowElectricalReportModal(true)}
-        onOpenBatchSelect={() => setShowBatchSelectModal(true)}
-        onOpenVoiceAssistant={() => voiceAssistant.setIsModalOpen(true)}
-        hasUnderlay={Boolean(activeUnderlay)}
-        onLoadUnderlay={handleLoadUnderlayFile}
-        onStartUnderlayCalibration={startUnderlayCalibration}
-        onOpenAdjustUnderlay={openUnderlayAdjustModal}
-        onRemoveUnderlay={removeUnderlaySheet}
-        isOnline={pwa.isOnline}
-        isInstallable={pwa.isInstallable}
-        isInstalled={pwa.isInstalled}
-        isIos={pwa.isIos}
-        hasUpdate={pwa.hasUpdate}
-        onInstall={pwa.installApp}
-        onRefresh={pwa.refreshApp}
-      />
+        {showMainMenu && (
+          <MainMenuModal
+            isOpen={showMainMenu}
+            onClose={() => setShowMainMenu(false)}
+            onOpenSettings={() => setShowSettingsModal(true)}
+            onOpenExport={() => setShowExportModal(true)}
+            onOpenBlueprintPrint={() => setShowBlueprintPrintModal(true)}
+            onOpenComputo={() => setShowComputoModal(true)}
+            onOpenCircuits={() => setShowCircuitsModal(true)}
+            onOpenElectricalReport={() => setShowElectricalReportModal(true)}
+            onOpenBatchSelect={() => setShowBatchSelectModal(true)}
+            onOpenVoiceAssistant={() => voiceAssistant.setIsModalOpen(true)}
+            hasUnderlay={Boolean(activeUnderlay)}
+            onLoadUnderlay={handleLoadUnderlayFile}
+            onStartUnderlayCalibration={startUnderlayCalibration}
+            onOpenAdjustUnderlay={openUnderlayAdjustModal}
+            onRemoveUnderlay={removeUnderlaySheet}
+            isOnline={pwa.isOnline}
+            isInstallable={pwa.isInstallable}
+            isInstalled={pwa.isInstalled}
+            isIos={pwa.isIos}
+            hasUpdate={pwa.hasUpdate}
+            onInstall={pwa.installApp}
+            onRefresh={pwa.refreshApp}
+          />
+        )}
 
-      {/* Modal de Calibración Métrica de Escala del Plano de Fondo */}
-      <UnderlayCalibrationModal
-        isOpen={showCalibrationModal}
-        initialDistanceM={measuredDistanceWorldM}
-        onConfirm={confirmUnderlayCalibration}
-        onClose={cancelUnderlayCalibration}
-      />
+        {showCalibrationModal && (
+          <UnderlayCalibrationModal
+            isOpen={showCalibrationModal}
+            initialDistanceM={measuredDistanceWorldM}
+            onConfirm={confirmUnderlayCalibration}
+            onClose={cancelUnderlayCalibration}
+          />
+        )}
 
-      {/* Modal de Ajuste (Rotación y Recorte) de la Lámina de Fondo */}
-      <UnderlayAdjustModal
-        isOpen={showUnderlayAdjustModal}
-        underlaySheet={activeUnderlay}
-        isTransforming={isTransformingUnderlay}
-        onClose={closeUnderlayAdjustModal}
-        onApply={applyUnderlayAdjustments}
-      />
+        {showUnderlayAdjustModal && (
+          <UnderlayAdjustModal
+            isOpen={showUnderlayAdjustModal}
+            underlaySheet={activeUnderlay}
+            isTransforming={isTransformingUnderlay}
+            onClose={closeUnderlayAdjustModal}
+            onApply={applyUnderlayAdjustments}
+          />
+        )}
+      </Suspense>
 
       {/* Overlay de carga al procesar PDF o Imagen */}
       {isLoadingUnderlayFile && (
@@ -1115,77 +1160,87 @@ export function App() {
         </div>
       )}
 
-      {/* Modal de Configuración General de Obra y Catálogo */}
-      <ProjectSettingsModal
-        isOpen={showSettingsModal}
-        onClose={() => setShowSettingsModal(false)}
-      />
+      <Suspense fallback={null}>
+        {showSettingsModal && (
+          <ProjectSettingsModal
+            isOpen={showSettingsModal}
+            onClose={() => setShowSettingsModal(false)}
+          />
+        )}
 
-      {/* Centro de Exportación Unificado (DXF, CSV, JSON, Cotizador) */}
-      <ExportModal
-        isOpen={showExportModal}
-        onClose={() => setShowExportModal(false)}
-        onOpenComputo={() => setShowComputoModal(true)}
-        onOpenElectricalReport={() => setShowElectricalReportModal(true)}
-        onOpenBlueprintPrint={() => setShowBlueprintPrintModal(true)}
-      />
+        {showExportModal && (
+          <ExportModal
+            isOpen={showExportModal}
+            onClose={() => setShowExportModal(false)}
+            onOpenComputo={() => setShowComputoModal(true)}
+            onOpenElectricalReport={() => setShowElectricalReportModal(true)}
+            onOpenBlueprintPrint={() => setShowBlueprintPrintModal(true)}
+          />
+        )}
 
-      {/* Lámina Técnica de Obra e Impresión / PDF con Carátula IRAM / AEA */}
-      <BlueprintPrintModal
-        isOpen={showBlueprintPrintModal}
-        onClose={() => setShowBlueprintPrintModal(false)}
-      />
+        {showBlueprintPrintModal && (
+          <BlueprintPrintModal
+            isOpen={showBlueprintPrintModal}
+            onClose={() => setShowBlueprintPrintModal(false)}
+          />
+        )}
 
-      {/* Memoria de Cálculo Eléctrico y Cuadro de Cargas AEA 90364-771 */}
-      <ElectricalReportModal
-        isOpen={showElectricalReportModal}
-        onClose={() => setShowElectricalReportModal(false)}
-      />
+        {showElectricalReportModal && (
+          <ElectricalReportModal
+            isOpen={showElectricalReportModal}
+            onClose={() => setShowElectricalReportModal(false)}
+          />
+        )}
 
-      {/* 7. Modal de Propiedades de Boca Eléctrica */}
-      <ElectricalElementModal
-        element={selectedElectricalElement || null}
-        isOpen={showElementModal && !!selectedElectricalElement}
-        onClose={() => setShowElementModal(false)}
-      />
+        {showElementModal && selectedElectricalElement && (
+          <ElectricalElementModal
+            element={selectedElectricalElement}
+            isOpen={true}
+            onClose={() => setShowElementModal(false)}
+          />
+        )}
 
-      {/* 8. Modal de Configuración Técnica de Cañería */}
-      <ConduitModal
-        conduit={selectedConduit || null}
-        isOpen={showConduitModal && !!selectedConduit}
-        onClose={() => setShowConduitModal(false)}
-      />
+        {showConduitModal && selectedConduit && (
+          <ConduitModal
+            conduit={selectedConduit}
+            isOpen={true}
+            onClose={() => setShowConduitModal(false)}
+          />
+        )}
 
-      {/* 9. Modal de Modificación Integral de Rama Interconectada */}
-      <BranchEditModal
-        isOpen={showBranchModal}
-        onClose={() => setShowBranchModal(false)}
-      />
+        {showBranchModal && (
+          <BranchEditModal
+            isOpen={showBranchModal}
+            onClose={() => setShowBranchModal(false)}
+          />
+        )}
 
-      {/* 10. Modal de Gestión de Circuitos y Tableros (Móvil y Menú Global) */}
-      <CircuitsModal
-        isOpen={showCircuitsModal}
-        onClose={() => setShowCircuitsModal(false)}
-      />
+        {showCircuitsModal && (
+          <CircuitsModal
+            isOpen={showCircuitsModal}
+            onClose={() => setShowCircuitsModal(false)}
+          />
+        )}
 
-      {/* 11. Modal de Selección y Filtro por Lote */}
-      <BatchSelectModal
-        isOpen={showBatchSelectModal}
-        onClose={() => setShowBatchSelectModal(false)}
-        onProceedToInspector={() => setShowBulkEditModal(true)}
-      />
+        {showBatchSelectModal && (
+          <BatchSelectModal
+            isOpen={showBatchSelectModal}
+            onClose={() => setShowBatchSelectModal(false)}
+            onProceedToInspector={() => setShowBulkEditModal(true)}
+          />
+        )}
 
-      {/* 12. Modal de Edición en Lote (Móvil y Acceso Rápido) */}
-      <BulkEditModal
-        isOpen={showBulkEditModal}
-        onClose={() => setShowBulkEditModal(false)}
-      />
+        {showBulkEditModal && (
+          <BulkEditModal
+            isOpen={showBulkEditModal}
+            onClose={() => setShowBulkEditModal(false)}
+          />
+        )}
 
-      {/* 13. Modal / Visor de Alzado y Elevación de Muros 2D */}
-      <WallElevationModal />
+        {isWallElevationOpen && <WallElevationModal />}
 
-      {/* 14. Modal de Plano de Cielorraso Reflejado (RCP) */}
-      <CeilingPlanModal />
+        {isCeilingPlanOpen && <CeilingPlanModal />}
+      </Suspense>
 
       {/* 15. Botón Flotante del Asistente de Voz / Dictado (Ctrl+K) */}
       <button

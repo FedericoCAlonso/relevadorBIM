@@ -383,11 +383,28 @@ export function calculateCorrectedAmpacity(params: {
     ambientTempC = 30
   } = params;
 
-  const row =
-    catalog.rows.find((r) => r.sectionMM2 === sectionMM2) ||
-    catalog.rows[0];
+  const sortedRows = [...catalog.rows].sort((a, b) => a.sectionMM2 - b.sectionMM2);
+  const exactRow = sortedRows.find((r) => r.sectionMM2 === sectionMM2);
 
-  const baseAmpacity = row.baseAmpacityA[method] ?? row.baseAmpacityA.B2 ?? 15.0;
+  let row = exactRow;
+  if (!row && sortedRows.length > 0) {
+    if (sectionMM2 <= sortedRows[0].sectionMM2) {
+      row = sortedRows[0];
+    } else if (sectionMM2 >= sortedRows[sortedRows.length - 1].sectionMM2) {
+      row = sortedRows[sortedRows.length - 1];
+    } else {
+      // Elegir la sección tabulada más próxima (evitando caer silenciosamente a 1.5 mm²)
+      row = sortedRows.reduce((best, curr) =>
+        Math.abs(curr.sectionMM2 - sectionMM2) < Math.abs(best.sectionMM2 - sectionMM2) ? curr : best
+      );
+    }
+  }
+
+  const baseAmpacity =
+    row?.baseAmpacityA[method] ??
+    (method === 'F' ? row?.baseAmpacityA.E ?? row?.baseAmpacityA.C : undefined) ??
+    row?.baseAmpacityA.B2 ??
+    15.0;
   const groupingFactor = calculateGroupingFactor(circuitsCount);
   const temperatureFactor = calculateTemperatureFactor(ambientTempC, catalog.insulationType);
 
@@ -398,7 +415,7 @@ export function calculateCorrectedAmpacity(params: {
     correctedAmpacityA,
     groupingFactor,
     temperatureFactor,
-    resistanceOhmKm: row.resistanceOhmKm,
-    reactanceOhmKm: row.reactanceOhmKm
+    resistanceOhmKm: row?.resistanceOhmKm ?? 13.3,
+    reactanceOhmKm: row?.reactanceOhmKm ?? 0.1
   };
 }

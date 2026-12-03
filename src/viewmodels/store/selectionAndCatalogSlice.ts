@@ -134,7 +134,9 @@ export function createSelectionAndCatalogSlice(
       set((state) => ({
         project: { ...state.project, activeLevelId: levelId },
         selectedEntity: null,
-        activeAnchorVertexId: null
+        selectedEntities: [],
+        activeAnchorVertexId: null,
+        _skipHistory: true
       })),
 
     addConduitType: (def) =>

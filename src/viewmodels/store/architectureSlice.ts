@@ -67,19 +67,20 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
 
       const verticesMap = new Map(project.vertices.map((v) => [v.id, v]));
 
-      // Muro anfitrión existente en el vértice de anclaje
+      // Muro anfitrión existente en el vértice de anclaje (solo del nivel activo)
+      const activeLevelWalls = project.walls.filter((w) => w.levelId === project.activeLevelId);
       let hostWall: Wall | undefined;
       if (startVertexId) {
         const selectedId = get().selectedEntity?.id;
         if (selectedId) {
-          hostWall = project.walls.find(
+          hostWall = activeLevelWalls.find(
             (w) =>
               w.id === selectedId &&
               (w.endVertexId === startVertexId || w.startVertexId === startVertexId)
           );
         }
         if (!hostWall) {
-          const incidentWalls = project.walls.filter(
+          const incidentWalls = activeLevelWalls.filter(
             (w) => w.endVertexId === startVertexId || w.startVertexId === startVertexId
           );
           hostWall = incidentWalls.find((w) => w.endVertexId === startVertexId) || incidentWalls[0];
@@ -120,9 +121,17 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
       let targetEndY = vStart.y + Math.sin(rad) * effectiveLengthM;
 
       const SNAP_TOLERANCE = CAD_SNAP_CONFIG.VERTEX_TOLERANCE_M;
+      // Limitar el snap de vértices exclusivamente al nivel activo para no compartir vértices entre plantas
+      const activeLevelVertexIds = new Set<string>();
+      for (const w of activeLevelWalls) {
+        activeLevelVertexIds.add(w.startVertexId);
+        activeLevelVertexIds.add(w.endVertexId);
+      }
       let vEnd = project.vertices.find(
         (v) =>
-          v.id !== vStart?.id && Math.hypot(v.x - targetEndX, v.y - targetEndY) <= SNAP_TOLERANCE
+          v.id !== vStart?.id &&
+          activeLevelVertexIds.has(v.id) &&
+          Math.hypot(v.x - targetEndX, v.y - targetEndY) <= SNAP_TOLERANCE
       );
 
       // Si no cayó sobre un vértice existente, verificar si aterriza sobre una pared existente (empalme en T / cierre contra muro)
@@ -473,12 +482,24 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
         });
         const remainingVertices = state.project.vertices.filter((v) => usedVertexIds.has(v.id));
         const remainingOpenings = state.project.openings.filter((op) => !targetIds.has(op.wallId));
+        const cleanedElements = state.project.electricalElements.map((el) =>
+          el.wallId && targetIds.has(el.wallId)
+            ? { ...el, wallId: null, wallOffset: undefined }
+            : el
+        );
+        const cleanedPanels = (state.project.panels || []).map((p) =>
+          p.wallId && targetIds.has(p.wallId)
+            ? { ...p, wallId: null, wallOffset: undefined }
+            : p
+        );
         return {
           project: {
             ...state.project,
             walls: remainingWalls,
             vertices: remainingVertices,
             openings: remainingOpenings,
+            electricalElements: cleanedElements,
+            panels: cleanedPanels,
             meta: { ...state.project.meta, updatedAt: Date.now() }
           },
           selectedEntities: state.selectedEntities.filter((e) => !targetIds.has(e.id)),
@@ -799,10 +820,17 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
           vertices: updatedVertices,
           walls: remainingWalls,
           openings: project.openings.filter((o) => o.wallId !== wallId),
+          electricalElements: project.electricalElements.map((el) =>
+            el.wallId === wallId ? { ...el, wallId: null, wallOffset: undefined } : el
+          ),
+          panels: (project.panels || []).map((p) =>
+            p.wallId === wallId ? { ...p, wallId: null, wallOffset: undefined } : p
+          ),
           meta: { ...project.meta, updatedAt: Date.now() }
         },
         activeAnchorVertexId: newAnchor,
-        selectedEntity: get().selectedEntity?.id === wallId ? null : get().selectedEntity
+        selectedEntity: get().selectedEntity?.id === wallId ? null : get().selectedEntity,
+        selectedEntities: get().selectedEntities.filter((e) => e.id !== wallId)
       });
 
       get().autoDetectSpaces();
@@ -874,7 +902,8 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
           openings: state.project.openings.filter((o) => o.id !== openingId),
           meta: { ...state.project.meta, updatedAt: Date.now() }
         },
-        selectedEntity: state.selectedEntity?.id === openingId ? null : state.selectedEntity
+        selectedEntity: state.selectedEntity?.id === openingId ? null : state.selectedEntity,
+        selectedEntities: state.selectedEntities.filter((e) => e.id !== openingId)
       })),
 
     addColumn: (col) => {
@@ -909,7 +938,8 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
           columns: (state.project.columns || []).filter((c) => c.id !== columnId),
           meta: { ...state.project.meta, updatedAt: Date.now() }
         },
-        selectedEntity: state.selectedEntity?.id === columnId ? null : state.selectedEntity
+        selectedEntity: state.selectedEntity?.id === columnId ? null : state.selectedEntity,
+        selectedEntities: state.selectedEntities.filter((e) => e.id !== columnId)
       })),
 
     addBeam: (beam) => {
@@ -944,7 +974,8 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
           beams: (state.project.beams || []).filter((b) => b.id !== beamId),
           meta: { ...state.project.meta, updatedAt: Date.now() }
         },
-        selectedEntity: state.selectedEntity?.id === beamId ? null : state.selectedEntity
+        selectedEntity: state.selectedEntity?.id === beamId ? null : state.selectedEntity,
+        selectedEntities: state.selectedEntities.filter((e) => e.id !== beamId)
       })),
 
     updateSpace: (spaceId, updates) =>
@@ -1083,7 +1114,8 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
           dimensions: (state.project.dimensions || []).filter((d) => d.id !== dimensionId),
           meta: { ...state.project.meta, updatedAt: Date.now() }
         },
-        selectedEntity: state.selectedEntity?.id === dimensionId ? null : state.selectedEntity
+        selectedEntity: state.selectedEntity?.id === dimensionId ? null : state.selectedEntity,
+        selectedEntities: state.selectedEntities.filter((e) => e.id !== dimensionId)
       }))
   };
 }

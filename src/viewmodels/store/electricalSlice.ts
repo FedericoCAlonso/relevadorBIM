@@ -54,18 +54,28 @@ export function createElectricalSlice(set: StoreSet, get: StoreGet): ElectricalS
       }),
 
     deleteElectricalElement: (elementId) =>
-      set((state) => ({
-        project: {
-          ...state.project,
-          electricalElements: state.project.electricalElements.filter((el) => el.id !== elementId),
-          conduits: state.project.conduits.filter(
-            (c) => c.fromElementId !== elementId && c.toElementId !== elementId
-          ),
-          meta: { ...state.project.meta, updatedAt: Date.now() }
-        },
-        selectedEntity: state.selectedEntity?.id === elementId ? null : state.selectedEntity,
-        selectedEntities: state.selectedEntities.filter((e) => e.id !== elementId)
-      })),
+      set((state) => {
+        const remainingElements = state.project.electricalElements.filter(
+          (el) => el.id !== elementId
+        );
+        const remainingConduits = state.project.conduits.filter(
+          (c) => c.fromElementId !== elementId && c.toElementId !== elementId
+        );
+        const synced = syncPassingCircuits({
+          elements: remainingElements,
+          conduits: remainingConduits
+        });
+        return {
+          project: {
+            ...state.project,
+            electricalElements: synced.updatedElements,
+            conduits: synced.updatedConduits,
+            meta: { ...state.project.meta, updatedAt: Date.now() }
+          },
+          selectedEntity: state.selectedEntity?.id === elementId ? null : state.selectedEntity,
+          selectedEntities: state.selectedEntities.filter((e) => e.id !== elementId)
+        };
+      }),
 
     batchUpdateElectricalElements: (elementIds, updates) =>
       set((state) => {
@@ -373,14 +383,37 @@ export function createElectricalSlice(set: StoreSet, get: StoreGet): ElectricalS
           };
         });
 
+        const cleanedElements = state.project.electricalElements.map((el) => {
+          const nextCircuitId = el.circuitId === circuitId ? null : el.circuitId;
+          const nextPassing = el.passingCircuitIds?.filter((id) => id !== circuitId);
+          if (nextCircuitId !== el.circuitId || nextPassing?.length !== el.passingCircuitIds?.length) {
+            return { ...el, circuitId: nextCircuitId, passingCircuitIds: nextPassing };
+          }
+          return el;
+        });
+
+        const synced = syncPassingCircuits({
+          elements: cleanedElements,
+          conduits: updatedConduits
+        });
+
+        let nextElectricalSettings = state.project.electricalSettings;
+        if (nextElectricalSettings?.circuitOverrides?.[circuitId]) {
+          const { [circuitId]: _removed, ...restOverrides } =
+            nextElectricalSettings.circuitOverrides;
+          nextElectricalSettings = {
+            ...nextElectricalSettings,
+            circuitOverrides: restOverrides
+          };
+        }
+
         return {
           project: {
             ...state.project,
             circuits: remainingCircuits,
-            electricalElements: state.project.electricalElements.map((el) =>
-              el.circuitId === circuitId ? { ...el, circuitId: null } : el
-            ),
-            conduits: updatedConduits,
+            electricalElements: synced.updatedElements,
+            conduits: synced.updatedConduits,
+            electricalSettings: nextElectricalSettings,
             meta: { ...state.project.meta, updatedAt: Date.now() }
           }
         };
@@ -441,12 +474,18 @@ export function createElectricalSlice(set: StoreSet, get: StoreGet): ElectricalS
         const remainingConduits = state.project.conduits.filter(
           (c) => c.fromElementId !== panelId && c.toElementId !== panelId
         );
+        const synced = syncPassingCircuits({
+          elements: state.project.electricalElements,
+          conduits: remainingConduits
+        });
         return {
           selectedEntity: state.selectedEntity?.id === panelId ? null : state.selectedEntity,
+          selectedEntities: state.selectedEntities.filter((e) => e.id !== panelId),
           project: {
             ...state.project,
             panels: remainingPanels,
-            conduits: remainingConduits,
+            electricalElements: synced.updatedElements,
+            conduits: synced.updatedConduits,
             circuits: state.project.circuits.map((c) => ({
               ...c,
               panelId: c.panelId === panelId ? fallbackPanelId : c.panelId,

@@ -6,15 +6,16 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import type { ConductorLine, ConduitMaterial } from './ElectricalModel';
-import { AEA_CALCULATION_CONSTANTS, getSizesForConduitMaterial } from './electricalStandards';
+import type { ConductorLine, ConduitMaterial, ProjectMaterialCatalog } from './ElectricalModel';
+import { AEA_CALCULATION_CONSTANTS, getSizesForConduitType } from './electricalStandards';
+import { AEA_CONDUIT_OCCUPANCY_LIMITS } from '../../config';
 
 /** Conductividad del cobre comercial en m / (Ohm * mm²) a 20°C */
 export const CONDUCTIVIDAD_COBRE = AEA_CALCULATION_CONSTANTS.COPPER_CONDUCTIVITY_M_OHM_MM2;
 
 /**
  * Calcula la caída de tensión porcentual (Delta V %) en un tramo de circuito según AEA 90364-771.
- * Límite admisible: 3% para circuitos de iluminación, 5% para tomas/fuerza motriz.
+ * Referencia técnica: 1% alimentadores (LP/LS), 3% iluminación, 5% tomas/fuerza motriz.
  */
 export function calculateVoltageDropPercent(params: {
   currentA: number;        // Corriente nominal de carga en Amperios
@@ -25,6 +26,7 @@ export function calculateVoltageDropPercent(params: {
   cosPhi?: number;         // Factor de potencia (default 0.9)
   resistanceOhmKm?: number; // Resistencia de fabricante en Ohm/km a temp. de régimen
   reactanceOhmKm?: number;  // Reactancia de fabricante en Ohm/km a 50 Hz
+  maxAllowedPercent?: number; // Límite de referencia según tipo de circuito (default 3%)
 }): { deltaVVolts: number; deltaVPercent: number; isCompliant: boolean } {
   const {
     currentA,
@@ -34,7 +36,8 @@ export function calculateVoltageDropPercent(params: {
     isThreePhase = false,
     cosPhi = AEA_CALCULATION_CONSTANTS.DEFAULT_POWER_FACTOR_COS_PHI,
     resistanceOhmKm,
-    reactanceOhmKm = 0
+    reactanceOhmKm = 0,
+    maxAllowedPercent = AEA_CALCULATION_CONSTANTS.MAX_VOLTAGE_DROP_LIGHTING_PERCENT
   } = params;
 
   if (sectionMM2 <= 0 || voltageV <= 0 || currentA <= 0 || lengthM <= 0) {
@@ -55,9 +58,7 @@ export function calculateVoltageDropPercent(params: {
   }
 
   const deltaVPercent = (deltaVVolts / voltageV) * 100;
-
-  // Límite reglamentario AEA: 3% para iluminación, 5% para fuerza motriz/tomas
-  const isCompliant = deltaVPercent <= AEA_CALCULATION_CONSTANTS.MAX_VOLTAGE_DROP_LIGHTING_PERCENT;
+  const isCompliant = deltaVPercent <= maxAllowedPercent;
 
   return {
     deltaVVolts: Number(deltaVVolts.toFixed(2)),
@@ -67,32 +68,35 @@ export function calculateVoltageDropPercent(params: {
 }
 
 /**
- * Factor de ocupación de cañería (Norma AEA 90364-771.12.3.4):
- * La suma de las áreas exteriores de los conductores (incluida aislación)
- * no debe superar el 35% de la sección interna útil de la cañería.
+ * Factor de ocupación de cañería (dato técnico informativo según AEA 90364-771.12.3.4):
+ * Referencia según cantidad de conductores: 53% (1), 31% (2), 35% (3 o más).
+ * Soporta catálogos de canalizaciones abiertos / personalizados del proyecto.
  */
 export function calculateConduitOccupancyFactor(params: {
-  conduitDiameterMM: number; // Diámetro comercial
+  conduitDiameterMM: number; // Diámetro o ancho comercial
   material?: ConduitMaterial;
   conductors: ConductorLine[];
+  materialCatalog?: ProjectMaterialCatalog;
 }): {
   occupancyPercent: number;
   maxAllowedPercent: number;
   isCompliant: boolean;
 } {
-  const { conduitDiameterMM, material, conductors } = params;
+  const { conduitDiameterMM, material, conductors, materialCatalog } = params;
 
   let conduitArea = 0;
   if (material) {
-    const sizeOpt = getSizesForConduitMaterial(material).find((s) => s.value === conduitDiameterMM);
+    const sizeOpt = getSizesForConduitType(material, materialCatalog).find(
+      (s) => s.value === conduitDiameterMM
+    );
     if (sizeOpt && typeof sizeOpt.usefulAreaMM2 === 'number' && sizeOpt.usefulAreaMM2 > 0) {
       conduitArea = sizeOpt.usefulAreaMM2;
     }
   }
 
   if (conduitArea <= 0) {
-    // Diámetro interior aproximado según tipo comercial estándar
-    const internalDiameter = conduitDiameterMM * 0.82;
+    // Diámetro interior aproximado consistente con el modelo de caños estándar (0.85)
+    const internalDiameter = conduitDiameterMM * 0.85;
     conduitArea = (Math.PI * Math.pow(internalDiameter, 2)) / 4;
   }
 
@@ -105,7 +109,12 @@ export function calculateConduitOccupancyFactor(params: {
   }
 
   const occupancyPercent = conduitArea > 0 ? (totalCablesArea / conduitArea) * 100 : 0;
-  const maxAllowedPercent = AEA_CALCULATION_CONSTANTS.MAX_CONDUIT_OCCUPANCY_PERCENT;
+  const maxAllowedPercent =
+    conductors.length === 1
+      ? AEA_CONDUIT_OCCUPANCY_LIMITS.SINGLE_CONDUCTOR_MAX_PERCENT
+      : conductors.length === 2
+        ? AEA_CONDUIT_OCCUPANCY_LIMITS.TWO_CONDUCTORS_MAX_PERCENT
+        : AEA_CONDUIT_OCCUPANCY_LIMITS.THREE_OR_MORE_CONDUCTORS_MAX_PERCENT;
 
   return {
     occupancyPercent: Number(occupancyPercent.toFixed(1)),

@@ -70,9 +70,16 @@ export function splitWallAtDistance(params: {
   const splitX = Number((vStart.x + dirX * offsetFromStart).toFixed(3));
   const splitY = Number((vStart.y + dirY * offsetFromStart).toFixed(3));
 
-  // Buscar si ya existe un vértice coincidente dentro de 1.5 cm
+  // Buscar si ya existe un vértice coincidente dentro de 1.5 cm EN EL MISMO NIVEL
+  const levelVertexIds = new Set<string>();
+  for (const w of project.walls) {
+    if (w.levelId === hostWall.levelId) {
+      levelVertexIds.add(w.startVertexId);
+      levelVertexIds.add(w.endVertexId);
+    }
+  }
   const existingVertex = project.vertices.find(
-    (v) => Math.hypot(v.x - splitX, v.y - splitY) <= 0.015
+    (v) => levelVertexIds.has(v.id) && Math.hypot(v.x - splitX, v.y - splitY) <= 0.015
   );
 
   let splitVertexId: string;
@@ -179,12 +186,65 @@ export function splitWallAtDistance(params: {
     };
   });
 
+  // Helper para proyectar un nodo montado en hostWall y reasignarlo al subsegmento correspondiente
+  const reassignMountedNode = <T extends { wallId?: string | null; wallOffset?: number; x: number; y: number }>(
+    node: T
+  ): T => {
+    if (node.wallId !== hostWallId) return node;
+    const alongM =
+      typeof node.wallOffset === 'number'
+        ? node.wallOffset
+        : (node.x - vStart.x) * dirX + (node.y - vStart.y) * dirY;
+    if (alongM <= offsetFromStart + 0.01) {
+      return {
+        ...node,
+        wallId: wall1Id,
+        wallOffset: Number(Math.max(0, Math.min(offsetFromStart, alongM)).toFixed(3))
+      };
+    }
+    return {
+      ...node,
+      wallId: wall2Id,
+      wallOffset: Number(Math.max(0, alongM - offsetFromStart).toFixed(3))
+    };
+  };
+
+  const updatedElectricalElements = (project.electricalElements || []).map(reassignMountedNode);
+  const updatedPanels = (project.panels || []).map(reassignMountedNode);
+  const updatedConduits = (project.conduits || []).map((c) => {
+    if (c.elevationRoute?.wallId !== hostWallId) return c;
+    const pts = c.elevationRoute.points || [];
+    const allInWall1 = pts.every((pt) => pt.u <= offsetFromStart + 0.02);
+    const allInWall2 = pts.every((pt) => pt.u >= offsetFromStart - 0.02);
+    if (allInWall1) {
+      return { ...c, elevationRoute: { ...c.elevationRoute, wallId: wall1Id } };
+    }
+    if (allInWall2) {
+      return {
+        ...c,
+        elevationRoute: {
+          ...c.elevationRoute,
+          wallId: wall2Id,
+          points: pts.map((pt) => ({
+            ...pt,
+            u: Number(Math.max(0, pt.u - offsetFromStart).toFixed(3))
+          }))
+        }
+      };
+    }
+    // Si la ruta en alzado cruza el punto de partición, limpiar elevationRoute para evitar wallId huérfano
+    return { ...c, elevationRoute: undefined };
+  });
+
   const updatedProject: BuildingProject = {
     ...project,
     vertices: newVertices,
     walls: updatedWalls,
     openings: updatedOpenings,
     spaces: updatedSpaces,
+    electricalElements: updatedElectricalElements,
+    panels: updatedPanels,
+    conduits: updatedConduits,
     meta: { ...project.meta, updatedAt: Date.now() }
   };
 

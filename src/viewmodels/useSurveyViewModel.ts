@@ -205,8 +205,11 @@ export function useSurveyViewModel() {
       let startVertexId = activeAnchorVertexId || undefined;
       let startCoord = undefined;
 
-      // Si es el primer trazo, plantar el inicio en el centro del lienzo
-      if (project.vertices.length === 0 && !startVertexId) {
+      // Si es el primer trazo del nivel activo, plantar el inicio en el centro del lienzo
+      const hasWallsInActiveLevel = project.walls.some(
+        (w) => w.levelId === project.activeLevelId
+      );
+      if (!hasWallsInActiveLevel && !startVertexId) {
         startCoord = { x: 2.0, y: 2.0 };
       }
 
@@ -224,7 +227,7 @@ export function useSurveyViewModel() {
       // El store ya coloca automáticamente el extremo final como activeAnchorVertexId
       return result;
     },
-    [activeAnchorVertexId, currentDistanceInput, effectiveAngleDeg, project.vertices.length, addWallFromAnchor, wallThickness, wallJustification]
+    [activeAnchorVertexId, currentDistanceInput, effectiveAngleDeg, project.walls, project.activeLevelId, addWallFromAnchor, wallThickness, wallJustification]
   );
 
   /**

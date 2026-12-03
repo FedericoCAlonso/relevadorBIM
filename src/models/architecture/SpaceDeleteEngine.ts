@@ -119,8 +119,11 @@ export function deleteSpaceFromProject(
   // 4. Aberturas restantes (se eliminan solo las de muros borrados)
   const remainingOpenings = project.openings.filter((op) => !deletedWallIdsSet.has(op.wallId));
 
+  const otherSpacesSameLevel = otherSpaces.filter((s) => s.levelId === targetSpace.levelId);
+  const fallbackSpaceIdSameLevel = otherSpacesSameLevel[0]?.id || '';
+
   // 5. Elementos eléctricos y paneles
-  // Elementos en muros eliminados se descartan; los del interior del espacio se desvinculan
+  // Elementos en muros eliminados se descartan; los del interior del espacio se desvinculan (solo en la misma planta)
   const deletedElementIds = new Set<string>();
   const remainingElements = project.electricalElements
     .filter((el) => {
@@ -132,14 +135,17 @@ export function deleteSpaceFromProject(
     })
     .map((el) => {
       if (el.spaceId === spaceId) {
-        return { ...el, spaceId: otherSpaces[0]?.id || '' };
+        return { ...el, spaceId: fallbackSpaceIdSameLevel };
       }
       return el;
     });
 
   const remainingPanels = project.panels.map((p) => {
-    if (p.spaceId === spaceId) {
-      return { ...p, spaceId: otherSpaces[0]?.id || '' };
+    const nextWallId = p.wallId && deletedWallIdsSet.has(p.wallId) ? null : p.wallId;
+    const nextWallOffset = nextWallId === null && p.wallId ? undefined : p.wallOffset;
+    const nextSpaceId = p.spaceId === spaceId ? fallbackSpaceIdSameLevel : p.spaceId;
+    if (nextWallId !== p.wallId || nextSpaceId !== p.spaceId) {
+      return { ...p, wallId: nextWallId, wallOffset: nextWallOffset, spaceId: nextSpaceId };
     }
     return p;
   });

@@ -11,10 +11,9 @@ import type {
   PanelType,
   ConduitRoutingPlane,
   ConduitRoutingMode,
-  BoxCategory,
-  BoxMaterialBase,
   ConductorRole
 } from '../models/electrical/ElectricalModel';
+import { AEA_CONDUCTOR_COLORS } from './aeaStandardsConfig';
 
 export const CABLE_SECTION_PRESETS = [1.0, 1.5, 2.5, 4.0, 6.0, 10.0, 16.0, 25.0, 35.0, 50.0] as const;
 export const CABLE_QUICK_SECTIONS = [1.5, 2.5, 4.0, 6.0, 10.0, 16.0] as const;
@@ -154,32 +153,6 @@ export const INSTALLATION_STATE_OPTIONS: readonly InstallationStateOption[] = [
   }
 ] as const;
 
-export interface BoxCategoryOption {
-  readonly id: BoxCategory;
-  readonly label: string;
-}
-
-export const BOX_CATEGORIES_CATALOG: readonly BoxCategoryOption[] = [
-  { id: 'caja_rectangular', label: 'Caja Rectangular (5x10)' },
-  { id: 'caja_octogonal', label: 'Caja Octogonal (Losa/Centro)' },
-  { id: 'caja_cuadrada', label: 'Caja Cuadrada (10x10 Paso/Deriv.)' },
-  { id: 'caja_mignon', label: 'Caja Mignon (5x5)' },
-  { id: 'gabinete_tablero', label: 'Gabinete / Caja de Tablero' },
-  { id: 'otro', label: 'Otro tipo de caja / pase' }
-] as const;
-
-export interface BoxMaterialOption {
-  readonly id: BoxMaterialBase;
-  readonly label: string;
-}
-
-export const BOX_MATERIALS_CATALOG: readonly BoxMaterialOption[] = [
-  { id: 'chapa', label: 'Chapa de Acero' },
-  { id: 'pvc', label: 'PVC / Ignífugo' },
-  { id: 'aluminio', label: 'Aluminio' },
-  { id: 'otro', label: 'Otro material' }
-];
-
 export interface ConductorRoleOption {
   readonly id: ConductorRole;
   readonly label: string;
@@ -199,7 +172,7 @@ export const CONDUCTOR_ROLE_OPTIONS: readonly ConductorRoleOption[] = [
 export const DEFAULT_RETURN_CONDUCTOR_SPEC = {
   role: 'retorno' as const,
   sectionMM2: 1.5,
-  color: '#ca8a04',
+  color: AEA_CONDUCTOR_COLORS.retorno,
   reference: 'a'
 } as const;
 
@@ -210,6 +183,10 @@ export const ELEMENT_PLACEMENT_OPTIONS = [
 ] as const;
 
 export {
+  BOX_CATEGORIES_CATALOG,
+  BOX_MATERIALS_CATALOG,
+  type BoxCategoryOption,
+  type BoxMaterialOption,
   CONDUIT_MATERIALS_CATALOG,
   DEFAULT_CONDUIT_MATERIAL,
   DEFAULT_CONDUIT_DIAMETER_MM,

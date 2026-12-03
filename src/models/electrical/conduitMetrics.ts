@@ -6,6 +6,7 @@
  */
 
 import type {
+  Conduit,
   SpatialElectricalNode,
   ConduitRoutingPlane,
   ConduitWaypoint,
@@ -14,6 +15,7 @@ import type {
 import type { Level } from '../architecture/Level';
 import { routeLengthBreakdown } from '../architecture/conduitElevationRoute';
 import { AEA_CALCULATION_CONSTANTS, calculateConduitUsefulArea } from './electricalStandards';
+import { ARCHITECTURAL_SPACE_CONFIG } from '../../config';
 
 export { calculateConduitUsefulArea };
 
@@ -50,7 +52,7 @@ export function getConduitLengthBreakdown(params: {
     levelsMap,
     isOrthogonalRouting = true,
     routingPlane = 'wall',
-    ceilingHeightM = 2.70,
+    ceilingHeightM = ARCHITECTURAL_SPACE_CONFIG.DEFAULT_CEILING_HEIGHT_M,
     waypoints = [],
     elevationRoute,
     additionalLengthM = 0
@@ -93,7 +95,10 @@ export function getConduitLengthBreakdown(params: {
     } else if (routingPlane === 'floor_slab') {
       dzLocal = Math.max(0, fromElement.heightZ) + Math.max(0, toElement.heightZ);
     } else {
-      const sameWall = Boolean(fromElement.wallId) && fromElement.wallId === toElement.wallId;
+      const sameWall =
+        Boolean(fromElement.wallId) &&
+        fromElement.wallId === toElement.wallId &&
+        fromElement.levelId === toElement.levelId;
       const distPlanta = Math.hypot(toElement.x - fromElement.x, toElement.y - fromElement.y);
       if (sameWall && distPlanta > 0.30) {
         const zBridge = Math.max(fromElement.heightZ, toElement.heightZ, ceilingHeightM - 0.20);
@@ -151,6 +156,89 @@ export function calculateConduitRealLength(params: {
   additionalLengthM?: number;
 }): number {
   return getConduitLengthBreakdown(params).totalLengthM;
+}
+
+/**
+ * Determina la altura libre real de cielorraso para un tramo de cañería,
+ * consultando primero el ambiente de origen/destino, luego el nivel (altura entre pisos - losa)
+ * y por último la altura estándar del catálogo arquitectónico.
+ */
+export function resolveConduitCeilingHeightM(params: {
+  fromElement: SpatialElectricalNode;
+  toElement: SpatialElectricalNode;
+  levelsMap: Map<string, Level>;
+  spaces?: Array<{ id: string; ceilingHeight?: number }>;
+}): number {
+  const { fromElement, toElement, levelsMap, spaces } = params;
+  if (spaces && spaces.length > 0) {
+    const fromSpace = spaces.find((s) => s.id === fromElement.spaceId);
+    if (fromSpace?.ceilingHeight && fromSpace.ceilingHeight > 0) {
+      return fromSpace.ceilingHeight;
+    }
+    const toSpace = spaces.find((s) => s.id === toElement.spaceId);
+    if (toSpace?.ceilingHeight && toSpace.ceilingHeight > 0) {
+      return toSpace.ceilingHeight;
+    }
+  }
+  const lvl = levelsMap.get(fromElement.levelId) ?? levelsMap.get(toElement.levelId);
+  if (lvl && lvl.floorToFloorHeight > 0) {
+    const clearHeight = lvl.floorToFloorHeight - (lvl.slabThickness || 0);
+    if (clearHeight > 0.5) return Number(clearHeight.toFixed(2));
+  }
+  return ARCHITECTURAL_SPACE_CONFIG.DEFAULT_CEILING_HEIGHT_M;
+}
+
+/**
+ * Fuente única de verdad para obtener la longitud efectiva de un tramo de cañería
+ * (compartida por lienzo CAD, memoria de cálculo, cómputo de materiales y puente cotizador).
+ * Respeta `manualLengthM`, `additionalLengthM`, altura real de cielorraso, `waypoints` y `elevationRoute`.
+ */
+export function resolveConduitEffectiveLengthM(params: {
+  conduit: Pick<
+    Conduit,
+    'manualLengthM' | 'additionalLengthM' | 'routingPlane' | 'waypoints' | 'elevationRoute'
+  >;
+  fromElement: SpatialElectricalNode | null | undefined;
+  toElement: SpatialElectricalNode | null | undefined;
+  levelsMap: Map<string, Level>;
+  spaces?: Array<{ id: string; ceilingHeight?: number }>;
+  ceilingHeightM?: number;
+  isOrthogonalRouting?: boolean;
+}): number {
+  const {
+    conduit,
+    fromElement,
+    toElement,
+    levelsMap,
+    spaces,
+    ceilingHeightM,
+    isOrthogonalRouting = true
+  } = params;
+
+  if (typeof conduit.manualLengthM === 'number' && conduit.manualLengthM > 0) {
+    return Number(conduit.manualLengthM.toFixed(2));
+  }
+
+  if (!fromElement || !toElement) {
+    return 0;
+  }
+
+  const resolvedCeiling =
+    typeof ceilingHeightM === 'number' && ceilingHeightM > 0
+      ? ceilingHeightM
+      : resolveConduitCeilingHeightM({ fromElement, toElement, levelsMap, spaces });
+
+  return calculateConduitRealLength({
+    fromElement,
+    toElement,
+    levelsMap,
+    isOrthogonalRouting,
+    routingPlane: conduit.routingPlane,
+    ceilingHeightM: resolvedCeiling,
+    waypoints: conduit.waypoints,
+    elevationRoute: conduit.elevationRoute,
+    additionalLengthM: conduit.additionalLengthM
+  });
 }
 
 export interface ConduitVerticalTransition {

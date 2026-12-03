@@ -40,13 +40,17 @@ export const AEA_CONDUIT_PHYSICAL_LIMITS = {
 } as const;
 
 export const AEA_NORMALIZED_PIPE_BEND_RADIUS_M: Readonly<Record<number, number>> = {
-  16: 0.10,
-  19: 0.12,
-  22: 0.15,
-  25: 0.18,
-  32: 0.22,
-  40: 0.28,
-  50: 0.35
+  16: 0.100, // 100 mm (IRAM 16 mm / 5/8")
+  19: 0.120, // 120 mm (IRAM 19 mm / 3/4")
+  20: 0.120, // 120 mm (IRAM 20 mm métrico)
+  22: 0.135, // 135 mm (IRAM 22 mm / 7/8")
+  25: 0.150, // 150 mm (IRAM 25 mm / 1")
+  32: 0.190, // 190 mm (IRAM 32 mm / 1 1/4")
+  38: 0.230, // 230 mm (IRAM 38 mm / 1 1/2")
+  40: 0.240, // 240 mm (IRAM 40 mm)
+  50: 0.300, // 300 mm (IRAM 50 mm)
+  51: 0.300, // 300 mm (IRAM 51 mm / 2")
+  63: 0.380  // 380 mm (IRAM 63 mm)
 };
 
 export interface AeaMountingHeight {
@@ -78,14 +82,14 @@ export const AEA_MINIMUM_WIRE_SECTIONS_MM2: Readonly<Record<CircuitType, number>
 };
 
 export const AEA_CONDUCTOR_COLORS: Readonly<Record<ConductorRole, string>> = {
-  fase: '#854d0e',     // Castaño / Marrón institucional
-  fase_r: '#92400e',   // Fase R (Castaño)
+  fase: '#92400e',     // Castaño / Marrón (Fase Línea estándar)
+  fase_r: '#92400e',   // Fase R (Castaño / Marrón)
   fase_s: '#0f172a',   // Fase S (Negro)
   fase_t: '#dc2626',   // Fase T (Rojo)
   neutro: '#0284c7',   // Neutro (Celeste / Azul claro)
   pe: '#16a34a',       // Conductor de Protección Tierra (Verde-Amarillo)
-  retorno: '#ca8a04',  // Retorno de iluminación (Amarillo / Naranja)
-  comando: '#7c3aed'   // Señal / Comando (Violeta / Gris)
+  retorno: '#64748b',  // Retorno de interruptores (Gris)
+  comando: '#d97706'   // Circuitos de comando y control (Naranja)
 };
 
 export interface ElectrificationDegreeRange {

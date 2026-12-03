@@ -13,11 +13,26 @@
 
 import type { BuildingProject } from '../models/architecture/BuildingProject';
 import type { SpatialElectricalNode, ConduitMaterial, ConduitRoutingPlane } from '../models/electrical/ElectricalModel';
-import { calculateConduitRealLength } from '../models/electrical/calculations';
+import { resolveConduitEffectiveLengthM } from '../models/electrical/calculations';
 import { calculatePolygonArea, resolveSpacePolygon } from '../models/architecture/Space';
 import { getSymbolById } from '../models/electrical/symbolsLib';
-import { CONDUIT_MATERIALS_CATALOG, getConductorColorLabel } from '../models/electrical/electricalStandards';
+import {
+  getConduitMaterialDisplayName,
+  formatConduitSizeLabel,
+  getConductorColorLabel,
+  isConduitPipe
+} from '../models/electrical/electricalStandards';
 import { conductorBelongsToCircuit } from '../models/electrical/electricalConductorDerivation';
+
+/**
+ * Escapa una celda CSV y mitiga CSV Formula Injection (=, +, -, @, tab, CR)
+ * asegurando que planillas generadas con nombres de campo libres sean seguras en Excel.
+ */
+export function escapeCsvCell(raw: string | number | undefined | null): string {
+  const str = String(raw ?? '').replace(/[\r\n]+/g, ' ');
+  const neutralized = /^[=+\-@\t]/.test(str) ? `'${str}` : str;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
 
 export interface CsvExportOptions {
   format?: 'commercial' | 'flat_database';
@@ -46,12 +61,32 @@ export interface DetailedMaterialItem {
 }
 
 /**
- * Obtiene el nombre legible de un material de canalización desde el catálogo.
+ * Obtiene el nombre legible de un material de canalización desde el catálogo abierto del proyecto.
  */
-function getConduitMaterialLabel(mat?: ConduitMaterial): string {
+function getConduitMaterialLabel(
+  mat: ConduitMaterial | undefined,
+  project: BuildingProject
+): string {
   if (!mat) return 'PVC / Sin especificar';
-  const opt = CONDUIT_MATERIALS_CATALOG.find((m) => m.id === mat);
-  return opt ? opt.label : mat.replace(/_/g, ' ');
+  return getConduitMaterialDisplayName(mat, project.materialCatalog);
+}
+
+/**
+ * Formatea calibre/dimensión respetando bandejas (Ancho × Ala) vs caños (Ømm).
+ */
+function resolveExportConduitSizeLabel(
+  mat: ConduitMaterial | undefined,
+  diameterMM: number,
+  project: BuildingProject
+): string {
+  if (mat && !isConduitPipe(mat)) {
+    return formatConduitSizeLabel(mat, diameterMM, project.materialCatalog);
+  }
+  const catalogType = project.materialCatalog?.conduitTypes.find((t) => t.id === mat);
+  if (catalogType?.isTray) {
+    return formatConduitSizeLabel(mat, diameterMM, project.materialCatalog);
+  }
+  return `Ø${diameterMM} mm`;
 }
 
 /**
@@ -120,16 +155,16 @@ export function extractDetailedMaterialItems(
     const panelObj = circObj ? panelsMap.get(circObj.panelId) : undefined;
     const panelName = panelObj ? panelObj.name : 'Tablero General';
 
-    const lengthM = conduit.manualLengthM || calculateConduitRealLength({
+    const lengthM = resolveConduitEffectiveLengthM({
+      conduit,
       fromElement: elFrom,
       toElement: elTo,
       levelsMap,
-      routingPlane: conduit.routingPlane,
-      waypoints: conduit.waypoints,
-      elevationRoute: conduit.elevationRoute
+      spaces: project.spaces
     });
 
-    const matLabel = getConduitMaterialLabel(conduit.material);
+    const matLabel = getConduitMaterialLabel(conduit.material, project);
+    const sizeLabel = resolveExportConduitSizeLabel(conduit.material, conduit.diameterMM, project);
     const planeLabel = getRoutingPlaneLabel(conduit.routingPlane);
 
     // Registro de canalización
@@ -142,7 +177,7 @@ export function extractDetailedMaterialItems(
       category: 'Canalización',
       elementName: `Cañería ${planeLabel}`,
       material: matLabel,
-      sizeOrSection: `Ø${conduit.diameterMM} mm`,
+      sizeOrSection: sizeLabel,
       unit: 'm',
       quantity: Number(lengthM.toFixed(2)),
       status: condStatus,
@@ -166,11 +201,24 @@ export function extractDetailedMaterialItems(
             ? 'Neutro (Celeste)'
             : cond.role === 'retorno'
             ? `Retorno${cond.reference ? ` (${cond.reference})` : ''}`
+            : cond.role === 'comando'
+            ? `Comando${cond.reference ? ` (${cond.reference})` : ''}`
             : `Fase (${getConductorColorLabel(cond.color, cond.role)})`;
 
         const condCircuitId = cond.circuitId || (cond.circuitIds ? cond.circuitIds[0] : circId);
         const condCircObj = condCircuitId ? circuitsMap.get(condCircuitId) : circObj;
         const condCircName = condCircObj ? condCircObj.name : circName;
+
+        const customCableDef = cond.cableStandard
+          ? project.materialCatalog?.cableTypes.find((t) => t.id === cond.cableStandard)
+          : undefined;
+        const cableMaterialLabel =
+          customCableDef?.name ||
+          (cond.cableStandard === 'IRAM_2178_SUB' || cond.cableStandard === 'IRAM_2178'
+            ? 'Subterráneo Sintenax (IRAM 2178)'
+            : cond.cableStandard === 'IRAM_62267_LSOH' || cond.cableStandard === 'IRAM_62267'
+            ? 'Libre de Halógenos LSOH (IRAM 62267)'
+            : 'Cobre electrolítico (IRAM NM 247-3)');
 
         items.push({
           id: `${conduit.id}-c-${cIdx}`,
@@ -180,7 +228,7 @@ export function extractDetailedMaterialItems(
           circuitName: condCircName,
           category: 'Conductor',
           elementName: `Cable ${roleLabel}`,
-          material: 'Cobre electrolítico (IRAM NM 247-3)',
+          material: cableMaterialLabel,
           sizeOrSection: `${cond.sectionMM2} mm²`,
           unit: 'm',
           quantity: Number(lengthM.toFixed(2)),
@@ -217,13 +265,17 @@ export function extractDetailedMaterialItems(
     const sym = getSymbolById(el.symbolId);
     const symLabel = sym ? sym.label : el.symbolId;
 
-    // Determinar tipo de caja física según montaje
+    // Determinar tipo de caja física desde el catálogo del proyecto o por montaje
+    const customBoxDef = el.boxTypeId
+      ? project.materialCatalog?.boxTypes.find((b) => b.id === el.boxTypeId)
+      : undefined;
     const boxType =
-      el.placement === 'ceiling'
+      customBoxDef?.name ||
+      (el.placement === 'ceiling'
         ? 'Caja Octogonal Chica/Grande (Losa)'
         : el.placement === 'floor'
         ? 'Caja de Piso / Derivación'
-        : 'Caja Rectangular 5x10 (Pared)';
+        : 'Caja Rectangular 5x10 (Pared)');
 
     // Formatear atributos / mediciones de campo si existen
     let measurementsNotes = '';
@@ -324,19 +376,19 @@ export function generateFlatDatabaseCsv(
 
   for (const item of items) {
     const row = [
-      `"${item.levelName.replace(/"/g, '""')}"`,
-      `"${item.spaceName.replace(/"/g, '""')}"`,
-      `"${item.panelName.replace(/"/g, '""')}"`,
-      `"${item.circuitName.replace(/"/g, '""')}"`,
-      `"${item.category}"`,
-      `"${item.elementName.replace(/"/g, '""')}"`,
-      `"${item.material.replace(/"/g, '""')}"`,
-      `"${item.sizeOrSection.replace(/"/g, '""')}"`,
-      `"${item.unit}"`,
+      escapeCsvCell(item.levelName),
+      escapeCsvCell(item.spaceName),
+      escapeCsvCell(item.panelName),
+      escapeCsvCell(item.circuitName),
+      escapeCsvCell(item.category),
+      escapeCsvCell(item.elementName),
+      escapeCsvCell(item.material),
+      escapeCsvCell(item.sizeOrSection),
+      escapeCsvCell(item.unit),
       item.quantity.toString().replace('.', delimiter === ';' ? ',' : '.'),
-      `"${item.status}"`,
-      `"${item.routingPlane || ''}"`,
-      `"${(item.measurementsOrNotes || '').replace(/"/g, '""')}"`
+      escapeCsvCell(item.status),
+      escapeCsvCell(item.routingPlane || ''),
+      escapeCsvCell(item.measurementsOrNotes || '')
     ];
     rows.push(row.join(d));
   }
@@ -351,13 +403,14 @@ export function generateCommercialTakeoffCsv(
   items: DetailedMaterialItem[],
   projectName: string,
   projectAreaM2: number,
-  delimiter: ';' | ',' = ';'
+  delimiter: ';' | ',' = ';',
+  includeMeasurements: boolean = true
 ): string {
   const d = delimiter;
   const rows: string[] = [];
 
   rows.push(`CÓMPUTO MÉTRICO DE MATERIALES ELÉCTRICOS`);
-  rows.push(`Proyecto:${d}"${projectName}"`);
+  rows.push(`Proyecto:${d}${escapeCsvCell(projectName)}`);
   rows.push(`Fecha de Emisión:${d}${new Date().toLocaleString('es-AR')}`);
   rows.push(`Superficie Relevada:${d}${projectAreaM2.toString().replace('.', delimiter === ';' ? ',' : '.')} m²`);
   rows.push(``);
@@ -366,14 +419,22 @@ export function generateCommercialTakeoffCsv(
   rows.push(`1. CANALIZACIONES Y CAÑERÍAS`);
   rows.push(`Material${d}Calibre / Dimensión${d}Vía de Tendido${d}Metros Lineales (m)`);
 
-  const conduitGroups = new Map<string, number>();
+  const conduitGroups = new Map<string, { cells: [string, string, string]; total: number }>();
   for (const it of items.filter((i) => i.category === 'Canalización')) {
-    const key = `${it.material}${d}${it.sizeOrSection}${d}${it.routingPlane || 'Pared'}`;
-    conduitGroups.set(key, (conduitGroups.get(key) || 0) + it.quantity);
+    const plane = it.routingPlane || 'Pared';
+    const key = `${it.material}\u0000${it.sizeOrSection}\u0000${plane}`;
+    const prev = conduitGroups.get(key);
+    if (prev) {
+      prev.total += it.quantity;
+    } else {
+      conduitGroups.set(key, { cells: [it.material, it.sizeOrSection, plane], total: it.quantity });
+    }
   }
 
-  for (const [key, total] of conduitGroups.entries()) {
-    rows.push(`${key}${d}${total.toFixed(2).replace('.', delimiter === ';' ? ',' : '.')}`);
+  for (const { cells, total } of conduitGroups.values()) {
+    rows.push(
+      `${escapeCsvCell(cells[0])}${d}${escapeCsvCell(cells[1])}${d}${escapeCsvCell(cells[2])}${d}${total.toFixed(2).replace('.', delimiter === ';' ? ',' : '.')}`
+    );
   }
   rows.push(``);
 
@@ -381,14 +442,21 @@ export function generateCommercialTakeoffCsv(
   rows.push(`2. CONDUCTORES Y CABLES DE COBRE`);
   rows.push(`Tipo de Cable${d}Sección (mm²)${d}Función / Rol${d}Metros Totales (m)`);
 
-  const conductorGroups = new Map<string, number>();
+  const conductorGroups = new Map<string, { cells: [string, string, string]; total: number }>();
   for (const it of items.filter((i) => i.category === 'Conductor')) {
-    const key = `${it.material}${d}${it.sizeOrSection}${d}${it.elementName}`;
-    conductorGroups.set(key, (conductorGroups.get(key) || 0) + it.quantity);
+    const key = `${it.material}\u0000${it.sizeOrSection}\u0000${it.elementName}`;
+    const prev = conductorGroups.get(key);
+    if (prev) {
+      prev.total += it.quantity;
+    } else {
+      conductorGroups.set(key, { cells: [it.material, it.sizeOrSection, it.elementName], total: it.quantity });
+    }
   }
 
-  for (const [key, total] of conductorGroups.entries()) {
-    rows.push(`${key}${d}${total.toFixed(2).replace('.', delimiter === ';' ? ',' : '.')}`);
+  for (const { cells, total } of conductorGroups.values()) {
+    rows.push(
+      `${escapeCsvCell(cells[0])}${d}${escapeCsvCell(cells[1])}${d}${escapeCsvCell(cells[2])}${d}${total.toFixed(2).replace('.', delimiter === ';' ? ',' : '.')}`
+    );
   }
   rows.push(``);
 
@@ -396,14 +464,19 @@ export function generateCommercialTakeoffCsv(
   rows.push(`3. CAJAS FÍSICAS Y BOCAS DE SALIDA`);
   rows.push(`Formato de Caja${d}Consumo / Función${d}Cantidad (u)`);
 
-  const boxGroups = new Map<string, number>();
+  const boxGroups = new Map<string, { cells: [string, string]; total: number }>();
   for (const it of items.filter((i) => i.category === 'Caja / Boca')) {
-    const key = `${it.material}${d}${it.elementName}`;
-    boxGroups.set(key, (boxGroups.get(key) || 0) + it.quantity);
+    const key = `${it.material}\u0000${it.elementName}`;
+    const prev = boxGroups.get(key);
+    if (prev) {
+      prev.total += it.quantity;
+    } else {
+      boxGroups.set(key, { cells: [it.material, it.elementName], total: it.quantity });
+    }
   }
 
-  for (const [key, total] of boxGroups.entries()) {
-    rows.push(`${key}${d}${total}`);
+  for (const { cells, total } of boxGroups.values()) {
+    rows.push(`${escapeCsvCell(cells[0])}${d}${escapeCsvCell(cells[1])}${d}${total}`);
   }
   rows.push(``);
 
@@ -413,18 +486,20 @@ export function generateCommercialTakeoffCsv(
     rows.push(`4. TABLEROS Y GABINETES`);
     rows.push(`Tipo de Tablero${d}Gabinete / Montaje${d}Especificación${d}Cantidad (u)`);
     for (const p of panelItems) {
-      rows.push(`"${p.elementName}"${d}"${p.material}"${d}"${p.sizeOrSection}"${d}${p.quantity}`);
+      rows.push(`${escapeCsvCell(p.elementName)}${d}${escapeCsvCell(p.material)}${d}${escapeCsvCell(p.sizeOrSection)}${d}${p.quantity}`);
     }
     rows.push(``);
   }
 
   // 5. MEDICIONES Y METADATOS TÉCNICOS DE CAMPO
-  const withMeasurements = items.filter((i) => i.measurementsOrNotes && i.measurementsOrNotes.trim().length > 0);
-  if (withMeasurements.length > 0) {
-    rows.push(`5. MEDICIONES DE CAMPO Y ENSAYOS RELEVADOS`);
-    rows.push(`Ambiente${d}Elemento${d}Medición / Ensayo Registrado`);
-    for (const m of withMeasurements) {
-      rows.push(`"${m.spaceName}"${d}"${m.elementName}"${d}"${m.measurementsOrNotes}"`);
+  if (includeMeasurements) {
+    const withMeasurements = items.filter((i) => i.measurementsOrNotes && i.measurementsOrNotes.trim().length > 0);
+    if (withMeasurements.length > 0) {
+      rows.push(`5. MEDICIONES DE CAMPO Y ENSAYOS RELEVADOS`);
+      rows.push(`Ambiente${d}Elemento${d}Medición / Ensayo Registrado`);
+      for (const m of withMeasurements) {
+        rows.push(`${escapeCsvCell(m.spaceName)}${d}${escapeCsvCell(m.elementName)}${d}${escapeCsvCell(m.measurementsOrNotes)}`);
+      }
     }
   }
 
@@ -440,11 +515,14 @@ export function exportProjectToFlexibleCsv(
 ): string {
   const format = options?.format || 'commercial';
   const delimiter = options?.delimiter || ';';
+  const includeMeasurements = options?.includeMeasurements !== false;
   const items = extractDetailedMaterialItems(project, options);
 
   const verticesMap = new Map(project.vertices.map((v) => [v.id, v]));
   let totalArea = 0;
   for (const space of project.spaces) {
+    if (options?.levelId && space.levelId !== options.levelId) continue;
+    if (space.coverType === 'vacio') continue;
     totalArea += calculatePolygonArea(resolveSpacePolygon(space, verticesMap));
   }
 
@@ -452,7 +530,13 @@ export function exportProjectToFlexibleCsv(
     return generateFlatDatabaseCsv(items, delimiter);
   }
 
-  return generateCommercialTakeoffCsv(items, project.meta.name, Number(totalArea.toFixed(2)), delimiter);
+  return generateCommercialTakeoffCsv(
+    items,
+    project.meta.name,
+    Number(totalArea.toFixed(2)),
+    delimiter,
+    includeMeasurements
+  );
 }
 
 /**

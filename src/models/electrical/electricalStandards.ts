@@ -388,6 +388,11 @@ export const CONDUIT_MATERIALS_CATALOG: readonly ConduitMaterialOption[] = [
   }
 ] as const;
 
+import {
+  AEA_CONDUCTOR_COLORS as CONFIG_AEA_CONDUCTOR_COLORS,
+  AEA_NORMALIZED_PIPE_BEND_RADIUS_M
+} from '../../config/aeaStandardsConfig';
+
 export const DEFAULT_CONDUIT_MATERIAL: ConduitMaterial = 'hierro_semipesado_rs';
 export const DEFAULT_CONDUIT_DIAMETER_MM = 19;
 export const DEFAULT_CABLE_STANDARD: CableStandard = 'IRAM_NM_247_3';
@@ -515,23 +520,10 @@ export function isConduitPipe(material?: ConduitMaterial | string): boolean {
 
 /**
  * Radios de curvatura normalizados estándar según AEA 90364-7-771 / IRAM 2005 / IRAM 62386.
- * En cañería para instalaciones eléctricas embutidas o a la vista, las curvas de caño
- * deben respetar un radio de curvatura reglamentario R >= 6 * D_ext.
- * Expresado en metros (medido al eje del caño).
+ * Fuente única centralizada en `src/config/aeaStandardsConfig.ts`.
  */
-export const NORMALIZED_PIPE_BEND_RADIUS_M: Record<number, number> = {
-  16: 0.100, // 100 mm (IRAM 16 mm / 5/8")
-  19: 0.120, // 120 mm (IRAM 19 mm / 3/4")
-  20: 0.120, // 120 mm (IRAM 20 mm métrico)
-  22: 0.135, // 135 mm (IRAM 22 mm / 7/8")
-  25: 0.150, // 150 mm (IRAM 25 mm / 1")
-  32: 0.190, // 190 mm (IRAM 32 mm / 1 1/4")
-  38: 0.230, // 230 mm (IRAM 38 mm / 1 1/2")
-  40: 0.240, // 240 mm (IRAM 40 mm)
-  50: 0.300, // 300 mm (IRAM 50 mm)
-  51: 0.300, // 300 mm (IRAM 51 mm / 2")
-  63: 0.380  // 380 mm (IRAM 63 mm)
-};
+export const NORMALIZED_PIPE_BEND_RADIUS_M: Readonly<Record<number, number>> =
+  AEA_NORMALIZED_PIPE_BEND_RADIUS_M;
 
 /**
  * Retorna el radio de curvatura normalizado reglamentario en metros para un caño.
@@ -575,17 +567,9 @@ export const CABLE_STANDARDS_CATALOG: readonly CableStandardOption[] = [
   }
 ] as const;
 
-/** Código de Colores Reglamentario de Conductores (Norma AEA 90364-771.12.3) */
-export const AEA_CONDUCTOR_COLORS: Record<ConductorRole, string> = {
-  fase: '#92400e',      // Marrón (Fase Línea estándar)
-  fase_r: '#92400e',    // Marrón (Fase R)
-  fase_s: '#0f172a',    // Negro (Fase S)
-  fase_t: '#dc2626',    // Rojo (Fase T)
-  neutro: '#0284c7',    // Celeste (Neutro obligatorio)
-  pe: '#16a34a',        // Verde-Amarillo (Protección a tierra obligatoria)
-  retorno: '#64748b',   // Gris o blanco (Retorno de interruptores)
-  comando: '#d97706'    // Naranja (Circuitos de comando y control)
-};
+/** Código de Colores Reglamentario de Conductores (fuente única en `src/config/aeaStandardsConfig.ts`) */
+export const AEA_CONDUCTOR_COLORS: Readonly<Record<ConductorRole, string>> =
+  CONFIG_AEA_CONDUCTOR_COLORS;
 
 export interface PhaseColorOption {
   readonly id: PhaseConductorColor;

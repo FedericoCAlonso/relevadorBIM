@@ -16,7 +16,7 @@ import type {
   ConduitRoutingPlane
 } from './ElectricalModel';
 import type { Level } from '../architecture/Level';
-import { calculateConduitRealLength } from './conduitMetrics';
+import { resolveConduitEffectiveLengthM } from './conduitMetrics';
 import { computeOrthogonalConduitPoints, generateRoundedPolylineSvgPath } from './cadGeometry';
 import { normalizeSymbolId } from './symbolsLib';
 import { CAD_ELECTRICAL_STYLES as S } from '../../config';
@@ -64,21 +64,24 @@ export function computeTerminalReferenceBadge(params: {
     : null;
   const otherEl = otherId ? elementsMap.get(otherId) : null;
 
-  const autoLen = otherEl
-    ? calculateConduitRealLength({
-        fromElement: element,
-        toElement: otherEl,
-        levelsMap,
-        routingPlane: connectedConduit?.routingPlane,
-        waypoints: connectedConduit?.waypoints,
-        elevationRoute: connectedConduit?.elevationRoute
-      })
-    : 0;
+  const autoLen =
+    otherEl && connectedConduit
+      ? resolveConduitEffectiveLengthM({
+          conduit: {
+            ...connectedConduit,
+            manualLengthM: undefined,
+            additionalLengthM: connectedConduit.additionalLengthM ?? element.additionalLengthM
+          },
+          fromElement: element,
+          toElement: otherEl,
+          levelsMap
+        })
+      : 0;
 
   const totalLengthM =
     element.totalLengthM ??
     connectedConduit?.manualLengthM ??
-    autoLen + (connectedConduit?.additionalLengthM || element.additionalLengthM || 0);
+    autoLen;
 
   const isFixedLength = element.totalLengthM != null || connectedConduit?.manualLengthM != null;
   const diameterMM =

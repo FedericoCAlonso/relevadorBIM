@@ -7,11 +7,17 @@
  */
 
 import type { BuildingProject } from '../models/architecture/BuildingProject';
-import { calculateConduitRealLength } from '../models/electrical/calculations';
+import { resolveConduitEffectiveLengthM } from '../models/electrical/calculations';
 import { calculatePolygonArea, resolveSpacePolygon } from '../models/architecture/Space';
 import type { SpatialElectricalNode } from '../models/electrical/ElectricalModel';
 import { conductorBelongsToCircuit } from '../models/electrical/electricalConductorDerivation';
-import { getConductorColorLabel, calculateProjectLimitSurface } from '../models/electrical/electricalStandards';
+import {
+  getConductorColorLabel,
+  calculateProjectLimitSurface,
+  formatConduitSizeLabel,
+  isConduitPipe
+} from '../models/electrical/electricalStandards';
+import { escapeCsvCell } from './materialExportService';
 
 export interface ConductoresDetallados {
   tierraPePorSeccionM: Record<string, number>;
@@ -98,18 +104,22 @@ export function generarComputoCotizador(
 
     if (!carriesCircuit) continue;
 
-    const len = conduit.manualLengthM || calculateConduitRealLength({
+    const len = resolveConduitEffectiveLengthM({
+      conduit,
       fromElement: elFrom,
       toElement: elTo,
       levelsMap,
-      routingPlane: conduit.routingPlane,
-      waypoints: conduit.waypoints,
-      elevationRoute: conduit.elevationRoute
+      spaces: project.spaces
     });
 
-    // Agrupar cañerías por diámetro
-    const diamLabel = `Ø${conduit.diameterMM} mm`;
-    cañeriasPorDiametro[diamLabel] = Number(((cañeriasPorDiametro[diamLabel] || 0) + len).toFixed(1));
+    // Agrupar cañerías por diámetro o dimensión de bandeja (acumulación sin deriva de redondeo)
+    const isTray =
+      !isConduitPipe(conduit.material) ||
+      Boolean(project.materialCatalog?.conduitTypes.find((t) => t.id === conduit.material)?.isTray);
+    const diamLabel = isTray
+      ? formatConduitSizeLabel(conduit.material, conduit.diameterMM, project.materialCatalog)
+      : `Ø${conduit.diameterMM} mm`;
+    cañeriasPorDiametro[diamLabel] = (cañeriasPorDiametro[diamLabel] || 0) + len;
 
     // Agrupar conductores que viajan dentro del caño
     const conduitCircuitIds = conduit.circuitIds || (conduit.circuitId ? [conduit.circuitId] : []);
@@ -120,49 +130,62 @@ export function generarComputoCotizador(
       }
 
       const secLabel = `${c.sectionMM2} mm²`;
-      conductoresPorSeccionM[secLabel] = Number(
-        ((conductoresPorSeccionM[secLabel] || 0) + len).toFixed(1)
-      );
+      conductoresPorSeccionM[secLabel] = (conductoresPorSeccionM[secLabel] || 0) + len;
 
       if (c.role === 'pe') {
-        conductoresDetallados.tierraPePorSeccionM[secLabel] = Number(
-          ((conductoresDetallados.tierraPePorSeccionM[secLabel] || 0) + len).toFixed(1)
-        );
+        conductoresDetallados.tierraPePorSeccionM[secLabel] =
+          (conductoresDetallados.tierraPePorSeccionM[secLabel] || 0) + len;
       } else if (c.role === 'neutro') {
-        conductoresDetallados.neutrosPorSeccionM[secLabel] = Number(
-          ((conductoresDetallados.neutrosPorSeccionM[secLabel] || 0) + len).toFixed(1)
-        );
-      } else if (c.role === 'retorno') {
+        conductoresDetallados.neutrosPorSeccionM[secLabel] =
+          (conductoresDetallados.neutrosPorSeccionM[secLabel] || 0) + len;
+      } else if (c.role === 'retorno' || c.role === 'comando') {
         const retLabel = c.reference ? `${secLabel} (${c.reference})` : secLabel;
-        conductoresDetallados.retornosPorSeccionM[retLabel] = Number(
-          ((conductoresDetallados.retornosPorSeccionM[retLabel] || 0) + len).toFixed(1)
-        );
+        conductoresDetallados.retornosPorSeccionM[retLabel] =
+          (conductoresDetallados.retornosPorSeccionM[retLabel] || 0) + len;
       } else {
         const colorLabel = getConductorColorLabel(c.color, c.role);
         const faseLabel = `Fase ${colorLabel} ${secLabel}`;
-        conductoresDetallados.fasesPorSeccionM[faseLabel] = Number(
-          ((conductoresDetallados.fasesPorSeccionM[faseLabel] || 0) + len).toFixed(1)
-        );
+        conductoresDetallados.fasesPorSeccionM[faseLabel] =
+          (conductoresDetallados.fasesPorSeccionM[faseLabel] || 0) + len;
       }
-      conductoresDetallados.totalMetros = Number(
-        (conductoresDetallados.totalMetros + len).toFixed(1)
-      );
+      conductoresDetallados.totalMetros += len;
     }
   }
 
-  // 3. Cómputo de bocas agrupadas por uso reglamentario (excluyendo tableros)
+  // Redondeo único final para evitar deriva acumulada por iteración
+  const roundRecord = (rec: Record<string, number>) => {
+    for (const key of Object.keys(rec)) {
+      rec[key] = Number(rec[key].toFixed(1));
+    }
+  };
+  roundRecord(cañeriasPorDiametro);
+  roundRecord(conductoresPorSeccionM);
+  roundRecord(conductoresDetallados.tierraPePorSeccionM);
+  roundRecord(conductoresDetallados.fasesPorSeccionM);
+  roundRecord(conductoresDetallados.neutrosPorSeccionM);
+  roundRecord(conductoresDetallados.retornosPorSeccionM);
+  conductoresDetallados.totalMetros = Number(conductoresDetallados.totalMetros.toFixed(1));
+
+  // 3. Cómputo de bocas agrupadas por uso reglamentario (excluyendo tableros y etiquetas de pase)
   const bocasPorTipo: Record<string, number> = {};
   for (const el of project.electricalElements) {
-    if (el.isPanel) continue; // Los tableros no son bocas de consumo
+    if (el.isPanel || el.isTerminalReference || el.symbolId === 'sym-terminal-referencia') continue;
     if (circuitIdFilter && el.circuitId !== circuitIdFilter) continue;
 
     let tipo = 'OTRO';
-    if (el.symbolId.includes('techo') || el.symbolId.includes('aplique') || el.symbolId.includes('luminaria')) {
+    if (
+      el.symbolId.includes('techo') ||
+      el.symbolId.includes('aplique') ||
+      el.symbolId.includes('boca-pared') ||
+      el.symbolId.includes('luminaria')
+    ) {
       tipo = 'IUG (Iluminación)';
     } else if (el.symbolId.includes('enchufe') || el.symbolId.includes('toma')) {
       tipo = el.symbolId.includes('especial') ? 'TUE (Tomas Especiales)' : 'TUG (Tomas Generales)';
     } else if (el.symbolId.includes('interruptor') || el.symbolId.includes('llave')) {
       tipo = 'Interruptores / Comandos';
+    } else if (el.symbolId.includes('caja-pase') || el.symbolId.includes('caja_pase')) {
+      tipo = 'Cajas de Pase / Derivación';
     }
 
     bocasPorTipo[tipo] = (bocasPorTipo[tipo] || 0) + 1;
@@ -176,7 +199,12 @@ export function generarComputoCotizador(
         const circ = project.circuits.find(c => c.id === circuitIdFilter);
         if (circ && circ.panelId !== p.id) continue;
       }
-      const tipo = p.type === 'principal' ? 'Tablero Principal (TP)' : 'Tablero Seccional (TS)';
+      const tipo =
+        p.type === 'principal'
+          ? 'Tablero Principal (TP)'
+          : p.type === 'auxiliar'
+            ? 'Tablero Auxiliar'
+            : 'Tablero Seccional (TS)';
       tablerosPorTipo[tipo] = (tablerosPorTipo[tipo] || 0) + 1;
     }
   }
@@ -211,25 +239,25 @@ export function exportComputoToCsv(computo: ComputoMetricoExport): string {
   const rows: string[] = [];
 
   rows.push(`CÓMPUTO MÉTRICO DE INSTALACIÓN ELÉCTRICA`);
-  rows.push(`Proyecto:;"${computo.proyectoNombre}"`);
+  rows.push(`Proyecto:;${escapeCsvCell(computo.proyectoNombre)}`);
   rows.push(`Fecha:;${new Date(computo.timestamp).toLocaleString('es-AR')}`);
   rows.push(`Superficie Cubierta Relevada:;${computo.superficieTotalM2} m²`);
   if (computo.circuitIdFilter) {
-    rows.push(`Filtro Circuito Activo:;"${computo.circuitIdFilter}"`);
+    rows.push(`Filtro Circuito Activo:;${escapeCsvCell(computo.circuitIdFilter)}`);
   }
   rows.push(``);
 
   rows.push(`1. BOCAS ELÉCTRICAS`);
   rows.push(`Tipo de Boca / Consumo;Cantidad`);
   for (const [tipo, cant] of Object.entries(computo.bocasPorTipo)) {
-    rows.push(`"${tipo}";${cant}`);
+    rows.push(`${escapeCsvCell(tipo)};${cant}`);
   }
   rows.push(``);
 
   rows.push(`2. CAÑERÍAS Y CANALIZACIONES`);
   rows.push(`Calibre / Diámetro;Metros Lineales (m)`);
   for (const [diam, metros] of Object.entries(computo.cañeriasPorDiametro)) {
-    rows.push(`"${diam}";${metros}`);
+    rows.push(`${escapeCsvCell(diam)};${metros}`);
   }
   rows.push(``);
 
@@ -238,21 +266,21 @@ export function exportComputoToCsv(computo: ComputoMetricoExport): string {
     rows.push(`3.1. CABLE DE PUESTA A TIERRA (PE VERDE-AMARILLO)`);
     rows.push(`Sección Nominal;Metros Totales (m)`);
     for (const [sec, metros] of Object.entries(computo.conductoresDetallados.tierraPePorSeccionM)) {
-      rows.push(`"PE ${sec}";${metros}`);
+      rows.push(`${escapeCsvCell(`PE ${sec}`)};${metros}`);
     }
     rows.push(``);
 
     rows.push(`3.2. CABLES DE FASE`);
     rows.push(`Fase / Color / Sección;Metros Totales (m)`);
     for (const [fase, metros] of Object.entries(computo.conductoresDetallados.fasesPorSeccionM)) {
-      rows.push(`"${fase}";${metros}`);
+      rows.push(`${escapeCsvCell(fase)};${metros}`);
     }
     rows.push(``);
 
     rows.push(`3.3. CABLES DE NEUTRO (CELESTE)`);
     rows.push(`Sección Nominal;Metros Totales (m)`);
     for (const [sec, metros] of Object.entries(computo.conductoresDetallados.neutrosPorSeccionM)) {
-      rows.push(`"Neutro ${sec}";${metros}`);
+      rows.push(`${escapeCsvCell(`Neutro ${sec}`)};${metros}`);
     }
     rows.push(``);
 
@@ -260,7 +288,7 @@ export function exportComputoToCsv(computo: ComputoMetricoExport): string {
       rows.push(`3.4. RETORNOS DE EFECTO`);
       rows.push(`Sección Nominal;Metros Totales (m)`);
       for (const [sec, metros] of Object.entries(computo.conductoresDetallados.retornosPorSeccionM)) {
-        rows.push(`"Retorno ${sec}";${metros}`);
+        rows.push(`${escapeCsvCell(`Retorno ${sec}`)};${metros}`);
       }
       rows.push(``);
     }
@@ -268,12 +296,12 @@ export function exportComputoToCsv(computo: ComputoMetricoExport): string {
     rows.push(`3.5. RESUMEN CONSOLIDADO POR SECCIÓN (TOTAL COBRE)`);
     rows.push(`Sección Nominal (mm²);Metros Totales (m)`);
     for (const [sec, metros] of Object.entries(computo.conductoresPorSeccionM)) {
-      rows.push(`"${sec}";${metros}`);
+      rows.push(`${escapeCsvCell(sec)};${metros}`);
     }
   } else {
     rows.push(`Sección Nominal (mm²);Metros Totales (m)`);
     for (const [sec, metros] of Object.entries(computo.conductoresPorSeccionM)) {
-      rows.push(`"${sec}";${metros}`);
+      rows.push(`${escapeCsvCell(sec)};${metros}`);
     }
   }
   rows.push(``);
@@ -281,7 +309,7 @@ export function exportComputoToCsv(computo: ComputoMetricoExport): string {
   rows.push(`4. AMBIENTES Y RECINTOS RELEVADOS`);
   rows.push(`Ambiente;Superficie (m²);Bocas Asignadas`);
   for (const amb of computo.ambientesComputados) {
-    rows.push(`"${amb.nombre}";${amb.areaM2};${amb.bocasCount}`);
+    rows.push(`${escapeCsvCell(amb.nombre)};${amb.areaM2};${amb.bocasCount}`);
   }
 
   if (computo.tablerosPorTipo && Object.keys(computo.tablerosPorTipo).length > 0) {
@@ -289,7 +317,7 @@ export function exportComputoToCsv(computo: ComputoMetricoExport): string {
     rows.push(`5. TABLEROS Y GABINETES DE DISTRIBUCIÓN`);
     rows.push(`Tipo de Tablero;Cantidad`);
     for (const [tipo, cant] of Object.entries(computo.tablerosPorTipo)) {
-      rows.push(`"${tipo}";${cant}`);
+      rows.push(`${escapeCsvCell(tipo)};${cant}`);
     }
   }
 
