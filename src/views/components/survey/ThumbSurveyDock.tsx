@@ -373,7 +373,7 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
           {/* Selector de Vía de tendido */}
           <select
             value={sequenceRoutingPlane}
-            onChange={(e) => onChangeSequenceRoutingPlane?.(e.target.value as any)}
+            onChange={(e) => onChangeSequenceRoutingPlane?.(e.target.value as ConduitRoutingPlane)}
             className="bg-slate-800 border border-slate-700 rounded-xl px-2 py-1 text-slate-200 text-xs focus:border-amber-500 focus:outline-none shrink-0"
           >
             {CONDUIT_ROUTING_PLANE_OPTIONS.map((opt) => (
@@ -482,7 +482,7 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
             <>
               <select
                 value={sequenceRoutingPlane}
-                onChange={(e) => onChangeSequenceRoutingPlane?.(e.target.value as any)}
+                onChange={(e) => onChangeSequenceRoutingPlane?.(e.target.value as ConduitRoutingPlane)}
                 className="bg-slate-800 border border-slate-700 rounded-xl px-2 py-1 text-slate-200 text-xs focus:border-sky-500 focus:outline-none shrink-0"
               >
                 {CONDUIT_ROUTING_PLANE_OPTIONS.map((opt) => (
@@ -493,7 +493,7 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
               </select>
               <select
                 value={sequenceRoutingMode}
-                onChange={(e) => onChangeSequenceRoutingMode?.(e.target.value as any)}
+                onChange={(e) => onChangeSequenceRoutingMode?.(e.target.value as ConduitRoutingMode)}
                 className="bg-slate-800 border border-slate-700 rounded-xl px-2 py-1 text-slate-200 text-xs focus:border-sky-500 focus:outline-none shrink-0"
               >
                 {CONDUIT_ROUTING_MODE_OPTIONS.map((opt) => (

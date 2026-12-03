@@ -16,7 +16,12 @@ import {
   DEFAULT_CONDUIT_DIAMETER_MM,
   AEA_CONDUCTOR_COLORS
 } from '../models/electrical/electricalStandards';
-import type { Conduit, ConduitWaypoint, ElectricalElement } from '../models/electrical/ElectricalModel';
+import {
+  getSpatialNodeCircuitId,
+  type Conduit,
+  type ConduitWaypoint,
+  type ElectricalElement
+} from '../models/electrical/ElectricalModel';
 import { deriveConduitConductors } from '../models/electrical/electricalConductorDerivation';
 import { resolveDefaultRoutingPlane } from '../models/electrical/conduitRouting';
 import {
@@ -481,8 +486,8 @@ export function useSurveyViewModel() {
             project.electricalElements.find((e) => e.id === elementId) ||
             project.panels.find((p) => p.id === elementId);
 
-          const fromCircuitId = fromEl && 'circuitId' in fromEl ? (fromEl as any).circuitId : null;
-          const toCircuitId = toEl && 'circuitId' in toEl ? (toEl as any).circuitId : null;
+          const fromCircuitId = getSpatialNodeCircuitId(fromEl);
+          const toCircuitId = getSpatialNodeCircuitId(toEl);
           const inheritedCircuitId = fromCircuitId || toCircuitId || project.circuits[0]?.id || null;
           const circ = project.circuits.find((c) => c.id === inheritedCircuitId);
           const wireSec = circ?.wireSectionBaseMM2 || 2.5;
@@ -589,7 +594,7 @@ export function useSurveyViewModel() {
           ? { x: startEl.x + 1.0, y: startEl.y }
           : { x: 0, y: 0 });
 
-      const fromCircuitId = startEl && 'circuitId' in startEl ? (startEl as any).circuitId : null;
+      const fromCircuitId = getSpatialNodeCircuitId(startEl);
       const inheritedCircuitId = fromCircuitId || project.circuits[0]?.id || null;
       const circ = project.circuits.find((c) => c.id === inheritedCircuitId);
       const wireSec = circ?.wireSectionBaseMM2 || 2.5;

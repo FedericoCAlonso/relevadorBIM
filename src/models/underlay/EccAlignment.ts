@@ -40,13 +40,13 @@ export interface EccOptions {
   rgbaData?: Uint8ClampedArray | Uint8Array;
 }
 
-const DEFAULT_ECC_OPTIONS: Required<EccOptions> = {
+const DEFAULT_ECC_OPTIONS: Required<Omit<EccOptions, 'rgbaData'>> & Pick<EccOptions, 'rgbaData'> = {
   maxIterations: 12,
   convergenceThreshold: 1e-4,
   maxTranslationPx: 5.0,
   maxRotationDeg: 12.0,
   dampingLambda: 1e-3,
-  rgbaData: undefined as any
+  rgbaData: undefined
 };
 
 /**
@@ -223,7 +223,7 @@ export function alignPatchEccEuclidean(
   initialRotationRad: number = 0,
   options?: EccOptions
 ): EccAlignmentResult {
-  const opts: Required<EccOptions> = { ...DEFAULT_ECC_OPTIONS, ...options };
+  const opts = { ...DEFAULT_ECC_OPTIONS, ...options };
   const N = referencePatch.size;
   const totalPixels = N * N;
 

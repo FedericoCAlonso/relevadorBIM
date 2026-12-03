@@ -81,6 +81,7 @@ const VoiceAssistantModal = lazy(() =>
   import('./views/components/nlp/VoiceAssistantModal').then((m) => ({ default: m.VoiceAssistantModal }))
 );
 import { getSymbolById } from './models/electrical/symbolsLib';
+import type { ConduitRoutingMode, ConduitRoutingPlane, LabelDisplayMode } from './models/electrical/ElectricalModel';
 import { X } from 'lucide-react';
 
 export function App() {
@@ -630,7 +631,7 @@ export function App() {
                 <div className="flex items-center gap-1 border-l border-slate-700/70 pl-2">
                   <select
                     value={sequence.routingPlane}
-                    onChange={(e) => sequence.setRoutingPlane(e.target.value as any)}
+                    onChange={(e) => sequence.setRoutingPlane(e.target.value as ConduitRoutingPlane)}
                     className="bg-slate-800 border border-slate-600 rounded px-1.5 py-0.5 text-slate-200 text-[11px] focus:border-sky-500 focus:outline-none"
                     title="Vía física de tendido de cañería (Norma AEA 90364-771)"
                   >
@@ -645,7 +646,7 @@ export function App() {
               {sequence.autoConnectConduits && (
                 <select
                   value={sequence.routingMode}
-                  onChange={(e) => sequence.setRoutingMode(e.target.value as any)}
+                  onChange={(e) => sequence.setRoutingMode(e.target.value as ConduitRoutingMode)}
                   className="bg-slate-800 border border-slate-600 rounded px-1.5 py-0.5 text-slate-200 text-[11px] focus:border-sky-500 focus:outline-none"
                   title="Modo de trazado de cañería"
                 >
@@ -659,7 +660,7 @@ export function App() {
                 <span className="text-slate-400 text-[11px]">Etq:</span>
                 <select
                   value={labelDisplayMode}
-                  onChange={(e) => setLabelDisplayMode(e.target.value as any)}
+                  onChange={(e) => setLabelDisplayMode(e.target.value as LabelDisplayMode)}
                   className="bg-slate-800 border border-slate-600 rounded px-1.5 py-0.5 text-slate-200 text-[11px] focus:border-sky-500 focus:outline-none"
                   title="Modo de visualización de etiquetas en plano"
                 >

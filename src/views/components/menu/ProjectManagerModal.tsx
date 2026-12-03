@@ -41,17 +41,19 @@ export interface ProjectManagerModalProps {
 export const ProjectManagerModal: React.FC<ProjectManagerModalProps> = ({ isOpen, onClose }) => {
   const { project: activeProject, loadProjectById, createNewProject } = useProjectStore();
   const [projects, setProjects] = useState<StoredProjectSummary[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [isPersisted, setIsPersisted] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+
+  const isLoading = isOpen && !hasLoaded;
 
   const refreshList = useCallback(async () => {
     const list = await listProjectsFromIndexedDb();
     setProjects(list);
     const granted = await isPersistentStorageGranted();
     setIsPersisted(granted);
-    setIsLoading(false);
+    setHasLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -60,7 +62,7 @@ export const ProjectManagerModal: React.FC<ProjectManagerModalProps> = ({ isOpen
       listProjectsFromIndexedDb().then((list) => {
         if (!isCancelled) {
           setProjects(list);
-          setIsLoading(false);
+          setHasLoaded(true);
         }
       });
       isPersistentStorageGranted().then((granted) => {

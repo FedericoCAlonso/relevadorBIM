@@ -11,7 +11,7 @@
 
 import React, { useState } from 'react';
 import { useProjectStore } from '../../../viewmodels/useProjectStore';
-import type { Circuit, CircuitType, Panel, PhaseConductorColor } from '../../../models/electrical/ElectricalModel';
+import type { Circuit, CircuitType, Panel, PanelType, PhaseConductorColor } from '../../../models/electrical/ElectricalModel';
 import { countPanelBocas } from '../../../models/electrical/electricalBranch';
 import { resolvePanelSymbolId } from '../../../models/electrical/electricalCanvasModel';
 import { CircuitColorPicker } from './CircuitColorPicker';
@@ -497,7 +497,7 @@ export const CircuitsModal: React.FC<CircuitsModalProps> = ({ isOpen, onClose })
                       </label>
                       <select
                         value={panelType}
-                        onChange={(e) => setPanelType(e.target.value as any)}
+                        onChange={(e) => setPanelType(e.target.value as PanelType)}
                         className="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
                         {PANEL_TYPE_OPTIONS.map((opt) => (

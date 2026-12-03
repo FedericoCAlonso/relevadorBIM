@@ -393,8 +393,11 @@ class WebLlmService {
       return false;
     }
     try {
-      const adapter = await (navigator as any).gpu.requestAdapter();
-      return adapter !== null;
+      const gpuNavigator = navigator as Navigator & {
+        gpu?: { requestAdapter: () => Promise<unknown | null> };
+      };
+      const adapter = await gpuNavigator.gpu?.requestAdapter();
+      return adapter !== null && adapter !== undefined;
     } catch {
       return false;
     }

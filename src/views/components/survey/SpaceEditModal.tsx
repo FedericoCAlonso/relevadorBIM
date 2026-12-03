@@ -172,7 +172,7 @@ export const SpaceEditModal: React.FC<SpaceEditModalProps> = ({
                 ? 'A cielo abierto'
                 : `${volume.toFixed(2)} m³`}
             </span>
-            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded inline-flex items-center gap-0.5 mt-0.5">
+            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded inline-flex items-center gap-0.5 mt-0.5">
               <ShieldCheck size={10} />
               {recommendedIP}
             </span>

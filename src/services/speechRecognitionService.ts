@@ -16,15 +16,41 @@ export interface SpeechRecognitionCallbacks {
   onEnd?: () => void;
 }
 
+interface BrowserSpeechRecognitionCtor {
+  new (): {
+    lang: string;
+    continuous: boolean;
+    interimResults: boolean;
+    maxAlternatives: number;
+    onstart: (() => void) | null;
+    onresult: ((event: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+    onerror: ((event: { error?: string }) => void) | null;
+    onend: (() => void) | null;
+    start: () => void;
+    stop: () => void;
+    abort: () => void;
+  };
+}
+
+type WindowWithSpeech = Window & {
+  SpeechRecognition?: BrowserSpeechRecognitionCtor;
+  webkitSpeechRecognition?: BrowserSpeechRecognitionCtor;
+};
+
 export class SpeechRecognitionService {
-  private activeRecognition: any = null;
+  private activeRecognition: InstanceType<BrowserSpeechRecognitionCtor> | null = null;
+
+  private getRecognitionCtor(): BrowserSpeechRecognitionCtor | null {
+    if (typeof window === 'undefined') return null;
+    const win = window as WindowWithSpeech;
+    return win.SpeechRecognition || win.webkitSpeechRecognition || null;
+  }
 
   /**
    * Verifica si el navegador actual soporta la Web Speech API nativa.
    */
   public isSupported(): boolean {
-    if (typeof window === 'undefined') return false;
-    return Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+    return Boolean(this.getRecognitionCtor());
   }
 
   /**
@@ -58,8 +84,7 @@ export class SpeechRecognitionService {
   public start(callbacks: SpeechRecognitionCallbacks, lang: string = 'es-AR'): boolean {
     if (typeof window === 'undefined') return false;
 
-    const SpeechRecognitionClass =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const SpeechRecognitionClass = this.getRecognitionCtor();
 
     if (!SpeechRecognitionClass) {
       callbacks.onError?.(

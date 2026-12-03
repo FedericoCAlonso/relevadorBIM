@@ -680,7 +680,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({ isOp
                           <div className="flex items-center gap-1.5">
                             <span className="font-bold text-slate-800 text-xs truncate">{c.name}</span>
                             <span
-                              className={`text-[9px] px-1.5 py-0.2 rounded-md font-semibold ${
+                              className={`text-[9px] px-1.5 py-0.5 rounded-md font-semibold ${
                                 c.isCustom
                                   ? 'bg-amber-100 text-amber-800 border border-amber-200'
                                   : 'bg-slate-200/80 text-slate-600'
@@ -804,7 +804,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({ isOp
                           <div className="flex items-center gap-1.5">
                             <span className="font-bold text-slate-800 text-xs truncate">{c.name}</span>
                             <span
-                              className={`text-[9px] px-1.5 py-0.2 rounded-md font-semibold ${
+                              className={`text-[9px] px-1.5 py-0.5 rounded-md font-semibold ${
                                 c.isCustom
                                   ? 'bg-amber-100 text-amber-800 border border-amber-200'
                                   : 'bg-slate-200/80 text-slate-600'
@@ -969,7 +969,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({ isOp
                           <div className="flex items-center gap-1.5">
                             <span className="font-bold text-slate-800 text-xs truncate">{b.name}</span>
                             <span
-                              className={`text-[9px] px-1.5 py-0.2 rounded-md font-semibold ${
+                              className={`text-[9px] px-1.5 py-0.5 rounded-md font-semibold ${
                                 b.isCustom
                                   ? 'bg-amber-100 text-amber-800 border border-amber-200'
                                   : 'bg-slate-200/80 text-slate-600'
@@ -1143,7 +1143,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({ isOp
                           <div className="flex items-center gap-1.5">
                             <span className="font-bold text-slate-800 text-xs truncate">{op.name}</span>
                             <span
-                              className={`text-[9px] px-1.5 py-0.2 rounded-md font-semibold ${
+                              className={`text-[9px] px-1.5 py-0.5 rounded-md font-semibold ${
                                 op.isCustom
                                   ? 'bg-amber-100 text-amber-800 border border-amber-200'
                                   : 'bg-slate-200/80 text-slate-600'
@@ -1151,7 +1151,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({ isOp
                             >
                               {op.isCustom ? 'Personalizado' : 'Estándar'}
                             </span>
-                            <span className="text-[9px] px-1.5 py-0.2 rounded-md font-semibold bg-blue-100 text-blue-800">
+                            <span className="text-[9px] px-1.5 py-0.5 rounded-md font-semibold bg-blue-100 text-blue-800">
                               {op.type === 'door' ? 'Puerta' : op.type === 'window' ? 'Ventana' : 'Vano'}
                             </span>
                           </div>

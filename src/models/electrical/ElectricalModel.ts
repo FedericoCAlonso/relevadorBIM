@@ -305,3 +305,35 @@ export interface Panel extends SpatialElectricalNode {
   mainBreakerAmperageA?: number;  // Termomagnética de cabecera general
   mainDifferentialAmperageA?: number; // Disyuntor cabecera general
 }
+
+/**
+ * Helper polimórfico (LSP): obtiene la denominación visible de cualquier nodo
+ * espacial eléctrico (Boca o Tablero) sin conversiones forzadas (`as any`).
+ */
+export function getSpatialNodeDisplayName(
+  node?: SpatialElectricalNode | null,
+  fallback = 'Extremo'
+): string {
+  if (!node) return fallback;
+  if ('label' in node && typeof node.label === 'string' && node.label.trim().length > 0) {
+    return node.label;
+  }
+  if ('name' in node && typeof node.name === 'string' && node.name.trim().length > 0) {
+    return node.name;
+  }
+  return fallback;
+}
+
+/**
+ * Helper polimórfico (LSP): extrae el `circuitId` asignado cuando el nodo es una Boca
+ * o retorna `null` cuando corresponde a un Tablero distribuidor.
+ */
+export function getSpatialNodeCircuitId(
+  node?: SpatialElectricalNode | null
+): string | null {
+  if (!node) return null;
+  if ('circuitId' in node && typeof node.circuitId === 'string') {
+    return node.circuitId;
+  }
+  return null;
+}

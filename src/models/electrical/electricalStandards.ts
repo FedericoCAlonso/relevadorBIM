@@ -1173,7 +1173,7 @@ export function calculateProjectLimitSurface(
   let voidAreaM2 = 0;
 
   for (const space of spaces) {
-    const poly = resolveSpacePolygon(space, verticesMap as any);
+    const poly = resolveSpacePolygon(space, verticesMap);
     const netArea = calculatePolygonArea(poly);
 
     if (isSpaceVoid(space)) {

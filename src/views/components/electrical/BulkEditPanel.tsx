@@ -253,7 +253,7 @@ export const BulkEditPanel: React.FC<BulkEditPanelProps> = ({ onDeselectAll }) =
           <button
             type="button"
             onClick={handleBatchDeriveConductors}
-            className="w-full flex items-center justify-center gap-1.5 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white rounded-xl font-bold shadow-xs transition-all cursor-pointer text-xs"
+            className="w-full flex items-center justify-center gap-1.5 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white rounded-xl font-bold shadow-xs transition-all cursor-pointer text-xs"
           >
             <Zap size={14} />
             <span>Auto-Calcular Conductores en Lote</span>

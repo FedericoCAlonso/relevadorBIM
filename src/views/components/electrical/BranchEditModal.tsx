@@ -16,7 +16,12 @@ import {
 import { useElectricalViewModel } from '../../../viewmodels/useElectricalViewModel';
 import { getSizesForConduitType, getDefaultSizeForConduitType } from '../../../models/electrical/electricalStandards';
 import { useProjectStore } from '../../../viewmodels/useProjectStore';
-import type { ConduitMaterial, CableStandard, ConduitRoutingPlane } from '../../../models/electrical/ElectricalModel';
+import {
+  getSpatialNodeDisplayName,
+  type ConduitMaterial,
+  type CableStandard,
+  type ConduitRoutingPlane
+} from '../../../models/electrical/ElectricalModel';
 import {
   X,
   GitBranch,
@@ -130,7 +135,7 @@ export const BranchEditModal: React.FC<BranchEditModalProps> = ({ isOpen, onClos
               </h3>
               <p className="text-[11px] text-slate-500">
                 {elementsCount} {elementsCount === 1 ? 'boca' : 'bocas'} · {conduitsCount} {conduitsCount === 1 ? 'tramo' : 'tramos'} de cañería
-                {boundaryPanel ? ` · Tablero: ${(boundaryPanel as any).name || (boundaryPanel as any).label || 'Extremo'}` : ''}
+                {boundaryPanel ? ` · Tablero: ${getSpatialNodeDisplayName(boundaryPanel, 'Extremo')}` : ''}
               </p>
             </div>
           </div>

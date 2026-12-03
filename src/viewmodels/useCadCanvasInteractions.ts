@@ -205,12 +205,23 @@ export function useCadCanvasInteractions({
     setSamplingStartWorldPos(null);
   }
 
+  const needsHoverTracking = Boolean(
+    selectedSymbolId ||
+      isSamplingPattern ||
+      isCalibratingUnderlay ||
+      isAddingDimension ||
+      isDrawingOverhang ||
+      isMovingSpace ||
+      isConnectingConduit ||
+      editingConduitRouteId
+  );
+
   const updateHoverCoordinates = (
     clientX: number,
     clientY: number,
     isShiftPressed: boolean = false
   ) => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || !needsHoverTracking) return;
     const rect = containerRef.current.getBoundingClientRect();
     const rawWorldPos = {
       x: (clientX - rect.left - pan.x) / zoom,
@@ -311,9 +322,12 @@ export function useCadCanvasInteractions({
         if (dist > 5) mouseDragRef.current.moved = true;
       }
       setPan({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y });
+      return;
     }
 
-    updateHoverCoordinates(e.clientX, e.clientY, e.shiftKey);
+    if (needsHoverTracking) {
+      updateHoverCoordinates(e.clientX, e.clientY, e.shiftKey);
+    }
   };
 
   const handleMouseUp = () => {

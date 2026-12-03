@@ -12,7 +12,12 @@ import {
   CONDUCTOR_ROLE_OPTIONS,
   CABLE_QUICK_SECTIONS
 } from '../../../config';
-import type { Conduit, CableStandard, ConductorRole } from '../../../models/electrical/ElectricalModel';
+import {
+  getSpatialNodeDisplayName,
+  type Conduit,
+  type CableStandard,
+  type ConductorRole
+} from '../../../models/electrical/ElectricalModel';
 import { useElectricalViewModel } from '../../../viewmodels/useElectricalViewModel';
 import { getSymbolById } from '../../../models/electrical/symbolsLib';
 import {
@@ -120,7 +125,7 @@ export const ConduitModal: React.FC<ConduitModalProps> = ({ conduit, isOpen, onC
                 Configurar Tramo de Cañería
               </h3>
               <p className="text-[11px] text-slate-500">
-                {(conduitFromElement as any)?.label || (conduitFromElement as any)?.name || symFrom?.label || 'Boca A'} ➔ {(conduitToElement as any)?.label || (conduitToElement as any)?.name || symTo?.label || 'Boca B'}
+                {getSpatialNodeDisplayName(conduitFromElement, symFrom?.label || 'Boca A')} ➔ {getSpatialNodeDisplayName(conduitToElement, symTo?.label || 'Boca B')}
               </p>
             </div>
           </div>
@@ -150,7 +155,7 @@ export const ConduitModal: React.FC<ConduitModalProps> = ({ conduit, isOpen, onC
                     <span className="text-[10px] text-blue-800">
                       {selectedBranch.conduits.length} {selectedBranch.conduits.length === 1 ? 'cañería' : 'cañerías'} · {selectedBranch.elements.length} {selectedBranch.elements.length === 1 ? 'boca' : 'bocas'}
                       {selectedBranch.primaryBoundaryPanel
-                        ? ` · Tablero: ${(selectedBranch.primaryBoundaryPanel as any).name || (selectedBranch.primaryBoundaryPanel as any).label || 'Extremo'}`
+                        ? ` · Tablero: ${getSpatialNodeDisplayName(selectedBranch.primaryBoundaryPanel, 'Extremo')}`
                         : ''}
                     </span>
                   </div>

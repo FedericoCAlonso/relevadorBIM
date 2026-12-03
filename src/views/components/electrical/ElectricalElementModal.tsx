@@ -12,11 +12,12 @@ import {
   TERMINAL_METERS_PRESETS,
   CABLE_QUICK_SECTIONS
 } from '../../../config';
-import type {
-  ElectricalElement,
-  ElementPlacement,
-  ConduitMaterial,
-  CableStandard
+import {
+  getSpatialNodeDisplayName,
+  type ElectricalElement,
+  type ElementPlacement,
+  type ConduitMaterial,
+  type CableStandard
 } from '../../../models/electrical/ElectricalModel';
 import { useElectricalViewModel } from '../../../viewmodels/useElectricalViewModel';
 import { getSymbolById } from '../../../models/electrical/symbolsLib';
@@ -213,7 +214,7 @@ export const ElectricalElementModal: React.FC<ElectricalElementModalProps> = ({
                     <span className="text-[10px] text-blue-800">
                       {selectedBranch.elements.length} {selectedBranch.elements.length === 1 ? 'boca' : 'bocas'} · {selectedBranch.conduits.length} {selectedBranch.conduits.length === 1 ? 'cañería' : 'cañerías'}
                       {selectedBranch.primaryBoundaryPanel
-                        ? ` · Tablero: ${(selectedBranch.primaryBoundaryPanel as any).name || (selectedBranch.primaryBoundaryPanel as any).label || 'Extremo'}`
+                        ? ` · Tablero: ${getSpatialNodeDisplayName(selectedBranch.primaryBoundaryPanel, 'Extremo')}`
                         : ''}
                     </span>
                   </div>

@@ -227,7 +227,7 @@ export function isPointInPolygon(point: Vector2D, polygon: Vector2D[]): boolean 
  */
 export function resolveSpacePolygon(
   space: Space,
-  vertices: Map<string, WallVertex>
+  vertices: ReadonlyMap<string, Vector2D>
 ): Vector2D[] {
   const points: Vector2D[] = [];
   if (!space || !Array.isArray(space.boundaryVertexIds)) return points;
@@ -373,7 +373,7 @@ export function computeCeilingProjection(
   verticesMap: Map<string, { x: number; y: number }>,
   wallsMap?: Map<string, { id: string; startVertexId: string; endVertexId: string }>
 ): CeilingProjectionResult {
-  const poly = resolveSpacePolygon(space, verticesMap as any);
+  const poly = resolveSpacePolygon(space, verticesMap);
   const totalArea = poly.length >= 3 ? calculatePolygonArea(poly) : 0;
 
   if (isSpaceVoid(space) || isSpaceOpenAir(space)) {

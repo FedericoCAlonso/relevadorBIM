@@ -79,9 +79,10 @@ export function useVoiceAssistantViewModel() {
     };
   }, []);
 
-  // Timer para auto-confirmación en 3 segundos
+  // Timer estable para auto-confirmación en 3 segundos (no recrea setInterval cada segundo)
+  const hasPendingConfirmation = pendingConfirmation !== null;
   useEffect(() => {
-    if (!pendingConfirmation) {
+    if (!hasPendingConfirmation) {
       if (timerRef.current) clearInterval(timerRef.current);
       return;
     }
@@ -90,7 +91,7 @@ export function useVoiceAssistantViewModel() {
       setPendingConfirmation((prev) => {
         if (!prev) return null;
         if (prev.autoConfirmSecondsLeft <= 1) {
-          clearInterval(timerRef.current);
+          if (timerRef.current) clearInterval(timerRef.current);
           return null; // Auto-confirmado
         }
         return {
@@ -103,7 +104,7 @@ export function useVoiceAssistantViewModel() {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [pendingConfirmation]);
+  }, [hasPendingConfirmation]);
 
   // Manejo de atajo universal Ctrl+K / Cmd+K para abrir el asistente
   useEffect(() => {

@@ -20,8 +20,15 @@ export type StatusCallback = (status: LaserDeviceStatus) => void;
 class LaserBluetoothService {
   private device: BluetoothDevice | null = null;
   private server: BluetoothRemoteGATTServer | null = null;
-  private onMeasurement: MeasurementCallback | null = null;
-  private onStatusChange: StatusCallback | null = null;
+  private measurementListeners = new Set<MeasurementCallback>();
+  private statusListeners = new Set<StatusCallback>();
+  private activeCharacteristicListeners: Array<{
+    char: BluetoothRemoteGATTCharacteristic;
+    listener: EventListener;
+  }> = [];
+  private readonly boundHandleDisconnect = () => {
+    this.handleDisconnect();
+  };
 
   private status: LaserDeviceStatus = {
     isConnected: false,
@@ -39,16 +46,16 @@ class LaserBluetoothService {
   }
 
   /**
-   * Suscribe oyentes de mediciones y cambios de estado.
+   * Suscribe oyentes de mediciones y cambios de estado (soporta múltiples suscriptores).
    */
   public subscribe(onMeasurement: MeasurementCallback, onStatusChange: StatusCallback): () => void {
-    this.onMeasurement = onMeasurement;
-    this.onStatusChange = onStatusChange;
-    this.notifyStatus();
+    this.measurementListeners.add(onMeasurement);
+    this.statusListeners.add(onStatusChange);
+    onStatusChange({ ...this.status });
 
     return () => {
-      this.onMeasurement = null;
-      this.onStatusChange = null;
+      this.measurementListeners.delete(onMeasurement);
+      this.statusListeners.delete(onStatusChange);
     };
   }
 
@@ -90,10 +97,11 @@ class LaserBluetoothService {
         ]
       });
 
+      this.cleanupGattListeners();
       this.device = device;
       this.status.deviceName = device.name || 'Distanciómetro Láser';
 
-      device.addEventListener('gattserverdisconnected', this.handleDisconnect.bind(this));
+      device.addEventListener('gattserverdisconnected', this.boundHandleDisconnect);
 
       const server = await device.gatt?.connect();
       if (!server) throw new Error('No se pudo conectar al servidor GATT');
@@ -104,9 +112,10 @@ class LaserBluetoothService {
 
       // Intentar suscribir a características de distancia
       await this.setupGattListeners(server);
-    } catch (err: any) {
-      if (err.name !== 'NotFoundError') {
-        this.status.error = err.message || 'Error al conectar dispositivo Bluetooth';
+    } catch (err: unknown) {
+      const errorObj = err instanceof Error ? err : null;
+      if (errorObj?.name !== 'NotFoundError') {
+        this.status.error = errorObj?.message || 'Error al conectar dispositivo Bluetooth';
       }
       this.status.isConnected = false;
       this.notifyStatus();
@@ -131,12 +140,31 @@ class LaserBluetoothService {
   public simulateMeasurement(distanceM: number): void {
     this.status.lastMeasurementM = distanceM;
     this.notifyStatus();
-    if (this.onMeasurement) {
-      this.onMeasurement(distanceM);
+    for (const listener of this.measurementListeners) {
+      listener(distanceM);
+    }
+  }
+
+  private cleanupGattListeners(): void {
+    for (const { char, listener } of this.activeCharacteristicListeners) {
+      try {
+        char.removeEventListener('characteristicvaluechanged', listener);
+      } catch {
+        // Ignorar en desconexión forzada
+      }
+    }
+    this.activeCharacteristicListeners = [];
+    if (this.device) {
+      try {
+        this.device.removeEventListener('gattserverdisconnected', this.boundHandleDisconnect);
+      } catch {
+        // Ignorar
+      }
     }
   }
 
   private handleDisconnect(): void {
+    this.cleanupGattListeners();
     this.status.isConnected = false;
     this.status.deviceName = null;
     this.server = null;
@@ -145,8 +173,9 @@ class LaserBluetoothService {
   }
 
   private notifyStatus(): void {
-    if (this.onStatusChange) {
-      this.onStatusChange({ ...this.status });
+    const snapshot = { ...this.status };
+    for (const listener of this.statusListeners) {
+      listener(snapshot);
     }
   }
 
@@ -154,13 +183,29 @@ class LaserBluetoothService {
     try {
       const services = await server.getPrimaryServices();
       for (const svc of services) {
-        const chars = await svc.getCharacteristics();
+        // Ignorar servicio de batería para no interpretar nivel de batería como distancia métrica
+        if (svc.uuid.toLowerCase().includes('180f')) continue;
+        let chars: BluetoothRemoteGATTCharacteristic[] = [];
+        try {
+          chars = await svc.getCharacteristics();
+        } catch {
+          continue;
+        }
         for (const char of chars) {
           if (char.properties.notify || char.properties.indicate) {
-            await char.startNotifications();
-            char.addEventListener('characteristicvaluechanged', (e: any) => {
-              this.parseLaserData(e.target.value);
-            });
+            try {
+              await char.startNotifications();
+              const listener: EventListener = (e: Event) => {
+                const target = e.target as BluetoothRemoteGATTCharacteristic | null;
+                if (target?.value) {
+                  this.parseLaserData(target.value);
+                }
+              };
+              char.addEventListener('characteristicvaluechanged', listener);
+              this.activeCharacteristicListeners.push({ char, listener });
+            } catch {
+              // Continuar suscribiendo el resto de características si una falla
+            }
           }
         }
       }
@@ -171,25 +216,35 @@ class LaserBluetoothService {
 
   private parseLaserData(dataView: DataView): void {
     try {
-      // Parsear buffer métrico estándar (punto flotante IEEE o ASCII de distanciómetros chinos/europeos)
+      // 1. Detectar si el frame es texto ASCII imprimible (ej: "DIST 3.450 m") antes de Float32
+      let isPrintableAscii = dataView.byteLength > 0;
+      for (let i = 0; i < dataView.byteLength; i++) {
+        const b = dataView.getUint8(i);
+        if (b !== 10 && b !== 13 && b !== 9 && (b < 32 || b > 126)) {
+          isPrintableAscii = false;
+          break;
+        }
+      }
+
+      if (isPrintableAscii) {
+        const textDecoder = new TextDecoder();
+        const str = textDecoder.decode(dataView);
+        const match = str.match(/([0-9]+\.[0-9]+)/);
+        if (match) {
+          const valM = parseFloat(match[1]);
+          if (!isNaN(valM) && valM > 0.05 && valM < 200.0) {
+            this.simulateMeasurement(Number(valM.toFixed(3)));
+          }
+        }
+        return;
+      }
+
+      // 2. Formato binario IEEE-754 flotante de 32 bits Little Endian
       if (dataView.byteLength >= 4) {
-        // Formato flotante común de 32 bits Little Endian
         const floatVal = dataView.getFloat32(0, true);
         if (floatVal > 0.05 && floatVal < 100.0) {
           const valM = Number(floatVal.toFixed(3));
           this.simulateMeasurement(valM);
-          return;
-        }
-      }
-
-      // Formato texto ASCII (ej: "DIST 3.450 m")
-      const textDecoder = new TextDecoder();
-      const str = textDecoder.decode(dataView);
-      const match = str.match(/([0-9]+\.[0-9]+)/);
-      if (match) {
-        const valM = parseFloat(match[1]);
-        if (!isNaN(valM) && valM > 0) {
-          this.simulateMeasurement(Number(valM.toFixed(3)));
         }
       }
     } catch {

@@ -44,44 +44,6 @@ export const CAD_SNAP_CONFIG = {
   MOBILE_QUICK_ANGLES_DEG: [30, 45, 60, 135] as const
 } as const;
 
-export const CAD_THEME_COLORS = {
-  // Acentos y Selección
-  accentPrimary: '#2563eb',       // Azul CAD institucional
-  accentPrimaryGlow: 'rgba(37, 99, 235, 0.25)',
-  accentHover: '#3b82f6',
-  accentSelected: '#1d4ed8',
-
-  // Guías de Imantación (Snap)
-  snapGuideLine: '#38bdf8',       // Cyan para guías inteligentes y extensiones
-  snapCenter: '#10b981',          // Verde esmeralda para centroide de ambientes
-  snapVertex: '#06b6d4',          // Cian brillante para vértices
-  snapWarning: '#f59e0b',         // Ámbar para advertencias de proximidad
-  snapDanger: '#ef4444',          // Rojo para interferencias
-
-  // Geometría y Paramentos
-  wallFillDefault: '#334155',     // Gris pizarra para muros macizos
-  wallStrokeDefault: '#0f172a',   // Borde exterior de muro
-  wallLowFill: '#64748b',         // Muro bajo
-  wallRailingStroke: '#94a3b8',   // Baranda / Reja
-  columnFill: '#1e293b',          // Columna de hormigón
-
-  // Cotas y Mediciones
-  dimensionLine: '#94a3b8',
-  dimensionText: '#f8fafc',
-  dimensionHighlight: '#38bdf8',
-
-  // Fondo y Cuadrícula
-  canvasBackground: '#0b1120',
-  gridLineMinor: '#1e293b',
-  gridLineMajor: '#334155',
-
-  // Manipuladores (Grips)
-  gripDefault: '#60a5fa',
-  gripActive: '#f59e0b',
-  gripEndpoint: '#64748b',
-  gripBorder: '#ffffff'
-} as const;
-
 /**
  * Paleta de overlays interactivos del lienzo CAD (guías, snaps y detección de patrones).
  * Centraliza los colores para que las capas SVG no incrusten hexadecimales.

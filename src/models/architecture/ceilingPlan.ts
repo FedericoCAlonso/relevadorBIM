@@ -477,7 +477,7 @@ export function buildCeilingPlanData(params: BuildCeilingPlanParams): CeilingPla
   }
 
   const resolvedMaterial: CeilingMaterialType =
-    material || (space as any).ceilingMaterial || 'losa_hormigon';
+    material || space.ceilingMaterial || 'losa_hormigon';
 
   return {
     spaceId: space.id,
