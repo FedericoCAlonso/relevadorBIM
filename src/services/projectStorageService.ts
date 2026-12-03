@@ -11,7 +11,8 @@
 import type { BuildingProject } from '../models/architecture/BuildingProject';
 import {
   saveProjectToLocalStorage,
-  loadProjectFromLocalStorage
+  loadProjectFromLocalStorage,
+  clearProjectFromLocalStorage
 } from './projectBackupService';
 
 export const DB_NAME = 'RelevadorBimDB';
@@ -45,14 +46,23 @@ function getIdb(): IDBFactory | null {
   return null;
 }
 
+let cachedDbPromise: Promise<IDBDatabase | null> | null = null;
+let cachedIdbFactory: IDBFactory | null = null;
+
 /**
- * Abre o inicializa la base de datos IndexedDB de RelevadorBIM.
+ * Abre o reutiliza la conexión activa a la base de datos IndexedDB de RelevadorBIM,
+ * evitando fugas de handles cuando se realizan escrituras repetidas.
  */
 export function openProjectDatabase(): Promise<IDBDatabase | null> {
   const idb = getIdb();
   if (!idb) return Promise.resolve(null);
 
-  return new Promise((resolve, reject) => {
+  if (cachedDbPromise && cachedIdbFactory === idb) {
+    return cachedDbPromise;
+  }
+
+  cachedIdbFactory = idb;
+  cachedDbPromise = new Promise((resolve) => {
     try {
       const request = idb.open(DB_NAME, DB_VERSION);
 
@@ -66,12 +76,44 @@ export function openProjectDatabase(): Promise<IDBDatabase | null> {
         }
       };
 
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error('No se pudo abrir la base de datos IndexedDB'));
+      request.onsuccess = () => {
+        const db = request.result;
+        if (db && typeof db === 'object') {
+          try {
+            db.onclose = () => {
+              if (cachedIdbFactory === idb) {
+                cachedDbPromise = null;
+              }
+            };
+            db.onversionchange = () => {
+              if (typeof db.close === 'function') {
+                db.close();
+              }
+              if (cachedIdbFactory === idb) {
+                cachedDbPromise = null;
+              }
+            };
+          } catch {
+            // Entornos mock sin setters de eventos en IDBDatabase
+          }
+        }
+        resolve(db);
+      };
+      request.onerror = () => {
+        if (cachedIdbFactory === idb) {
+          cachedDbPromise = null;
+        }
+        resolve(null);
+      };
     } catch {
+      if (cachedIdbFactory === idb) {
+        cachedDbPromise = null;
+      }
       resolve(null);
     }
   });
+
+  return cachedDbPromise;
 }
 
 /**
@@ -115,13 +157,23 @@ export async function saveProjectToIndexedDb(project: BuildingProject): Promise<
 
 /**
  * Carga un proyecto de IndexedDB por su identificador único.
- * Si no se especifica ID, intenta cargar el proyecto activo actual.
+ * Si se solicita un `id` explícito y no existe, devuelve `null` (nunca otro proyecto distinto).
+ * Si no se especifica `id`, intenta cargar el proyecto activo actual (con fallback a localStorage).
  */
 export async function loadProjectFromIndexedDb(id?: string): Promise<BuildingProject | null> {
+  const resolveLocalFallback = (requestedId?: string): BuildingProject | null => {
+    const local = loadProjectFromLocalStorage();
+    if (!local) return null;
+    if (requestedId && local.meta?.id !== requestedId) {
+      return null;
+    }
+    return local;
+  };
+
   try {
     const db = await openProjectDatabase();
     if (!db) {
-      return loadProjectFromLocalStorage();
+      return resolveLocalFallback(id);
     }
 
     let targetId = id;
@@ -130,7 +182,7 @@ export async function loadProjectFromIndexedDb(id?: string): Promise<BuildingPro
     }
 
     if (!targetId) {
-      return loadProjectFromLocalStorage();
+      return resolveLocalFallback(id);
     }
 
     return new Promise((resolve) => {
@@ -142,14 +194,14 @@ export async function loadProjectFromIndexedDb(id?: string): Promise<BuildingPro
         if (req.result) {
           resolve(req.result as BuildingProject);
         } else {
-          // Fallback a localStorage si aún no migró a IndexedDB
-          resolve(loadProjectFromLocalStorage());
+          // Si se pidió un ID explícito y no está en IndexedDB, solo devolver localStorage si coincide el ID
+          resolve(resolveLocalFallback(id));
         }
       };
-      req.onerror = () => resolve(loadProjectFromLocalStorage());
+      req.onerror = () => resolve(resolveLocalFallback(id));
     });
   } catch {
-    return loadProjectFromLocalStorage();
+    return resolveLocalFallback(id);
   }
 }
 
@@ -228,7 +280,14 @@ export async function deleteProjectFromIndexedDb(id: string): Promise<boolean> {
         }
       };
 
-      tx.oncomplete = () => resolve(true);
+      tx.oncomplete = () => {
+        // Evitar resurrección del proyecto eliminado si era el espejo en localStorage
+        const local = loadProjectFromLocalStorage();
+        if (local?.meta?.id === id) {
+          clearProjectFromLocalStorage();
+        }
+        resolve(true);
+      };
       tx.onerror = () => resolve(false);
       tx.onabort = () => resolve(false);
     });

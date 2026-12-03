@@ -18,14 +18,15 @@ import type {
 import type { Level } from '../architecture/Level';
 import { calculateConduitRealLength } from './conduitMetrics';
 import { computeOrthogonalConduitPoints, generateRoundedPolylineSvgPath } from './cadGeometry';
+import { normalizeSymbolId } from './symbolsLib';
 import { CAD_ELECTRICAL_STYLES as S } from '../../config';
 
 /** Símbolo por defecto de un tablero según su jerarquía. */
 export function resolvePanelSymbolId(panel: Pick<Panel, 'symbolId' | 'type'>): string {
-  if (panel.symbolId) return panel.symbolId;
+  if (panel.symbolId) return normalizeSymbolId(panel.symbolId);
   return panel.type === 'principal'
-    ? 'sym-planta-tablero-principal'
-    : 'sym-planta-tablero-seccional';
+    ? 'sym-planta-tp'
+    : 'sym-planta-ts';
 }
 
 /** Determina si una boca es de montaje en techo / centro (no se imanta a muros). */

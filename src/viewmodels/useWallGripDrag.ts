@@ -9,6 +9,8 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useProjectStore } from './useProjectStore';
+import { cloneProject } from './store/historySlice';
+import type { BuildingProject } from '../models/architecture/BuildingProject';
 import { findWallDragSnap, type WallSnapResult } from '../models/architecture/WallSnapEngine';
 import type { Vector2D } from '../models/architecture/Wall';
 import { CAD_WALL_STYLES } from '../config/appCadConfig';
@@ -55,6 +57,7 @@ export function useWallGripDrag(params: {
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const hasMovedFarRef = useRef(false);
   const initialVertexIdRef = useRef<string | null>(null);
+  const dragInitialProjectRef = useRef<BuildingProject | null>(null);
 
   useEffect(() => {
     activeDragRef.current = activeDrag;
@@ -100,6 +103,7 @@ export function useWallGripDrag(params: {
       pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
       hasMovedFarRef.current = false;
       initialVertexIdRef.current = vertexId;
+      dragInitialProjectRef.current = cloneProject(project);
 
       const state: ActiveWallDragState = {
         wallId,
@@ -120,7 +124,7 @@ export function useWallGripDrag(params: {
       setActiveDrag(state);
       setActiveSnapResult(null);
     },
-    [project.walls, project.vertices, setSelectedEntity]
+    [project, setSelectedEntity]
   );
 
   /**
@@ -141,8 +145,10 @@ export function useWallGripDrag(params: {
           return;
         }
         hasMovedFarRef.current = true;
-        // Ahora que se confirmó el arrastre intencional, independizar el vértice si es compartido
-        const newVertexId = splitSharedVertexForWall(drag.wallId, drag.draggedVertexId);
+        // Ahora que se confirmó el arrastre intencional, independizar el vértice sin ensuciar Undo/disco
+        const newVertexId = splitSharedVertexForWall(drag.wallId, drag.draggedVertexId, {
+          skipHistory: true
+        });
         drag.draggedVertexId = newVertexId;
       }
 
@@ -222,8 +228,8 @@ export function useWallGripDrag(params: {
           : null
       );
 
-      // Actualizar posición en tiempo real para render fluido a 60 fps
-      updateVertexPosition(drag.draggedVertexId, snapResult.snappedPoint);
+      // Actualizar posición en tiempo real a 60 fps sin clonar Undo ni persistir en disco
+      updateVertexPosition(drag.draggedVertexId, snapResult.snappedPoint, { skipHistory: true });
     },
     [
       zoom,
@@ -260,6 +266,7 @@ export function useWallGripDrag(params: {
           navigator.vibrate(10);
         }
         lastSnapTypeRef.current = 'none';
+        dragInitialProjectRef.current = null;
         setActiveDrag(null);
         setActiveSnapResult(null);
         return;
@@ -274,13 +281,17 @@ export function useWallGripDrag(params: {
         navigator.vibrate(12);
       }
 
+      const initialSnapshot = dragInitialProjectRef.current ?? undefined;
+      dragInitialProjectRef.current = null;
+
       commitWallVertexDrag({
         wallId: drag.wallId,
         draggedVertexId: drag.draggedVertexId,
         newPos: finalPos,
         mergeWithVertexId,
         draggedEnd: drag.draggedEnd,
-        oldLength: drag.oldLength
+        oldLength: drag.oldLength,
+        initialProjectSnapshot: initialSnapshot
       });
 
       lastSnapTypeRef.current = 'none';
@@ -290,14 +301,24 @@ export function useWallGripDrag(params: {
     [commitWallVertexDrag, setSelectedWallAnchorMode]
   );
 
+  // Referencias estables para listeners globales (evita re-suscribir en cada frame a 60 fps)
+  const handleMoveRef = useRef(handleGripPointerMove);
+  const handleUpRef = useRef(handleGripPointerUp);
+  useEffect(() => {
+    handleMoveRef.current = handleGripPointerMove;
+    handleUpRef.current = handleGripPointerUp;
+  }, [handleGripPointerMove, handleGripPointerUp]);
+
+  const isDragging = activeDrag !== null;
+
   // Listener global de ventana durante arrastre para evitar que pérdidas de captura en táctil interrumpan el gesto
   useEffect(() => {
-    if (!activeDrag) return;
+    if (!isDragging) return;
     const onWindowPointerMove = (e: PointerEvent) => {
-      handleGripPointerMove(e as unknown as React.PointerEvent);
+      handleMoveRef.current(e as unknown as React.PointerEvent);
     };
     const onWindowPointerUp = (e: PointerEvent) => {
-      handleGripPointerUp(e as unknown as React.PointerEvent);
+      handleUpRef.current(e as unknown as React.PointerEvent);
     };
 
     window.addEventListener('pointermove', onWindowPointerMove, { passive: false });
@@ -309,7 +330,7 @@ export function useWallGripDrag(params: {
       window.removeEventListener('pointerup', onWindowPointerUp);
       window.removeEventListener('pointercancel', onWindowPointerUp);
     };
-  }, [activeDrag, handleGripPointerMove, handleGripPointerUp]);
+  }, [isDragging]);
 
   return {
     activeDrag,

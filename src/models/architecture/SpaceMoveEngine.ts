@@ -273,11 +273,12 @@ export function translateSpace(params: {
 
   const movedElementIds = new Set<string>();
 
-  // 4. Trasladar elementos eléctricos contenidos o asociados al espacio
+  // 4. Trasladar elementos eléctricos contenidos o asociados al espacio (exclusivamente del mismo nivel)
   const updatedElectricalElements = detachedProject.electricalElements.map((el) => {
+    const isSameLevel = !el.levelId || el.levelId === targetSpace.levelId;
     const isInside =
       el.spaceId === spaceId ||
-      (spacePolygon.length >= 3 && isPointInPolygon({ x: el.x, y: el.y }, spacePolygon));
+      (isSameLevel && spacePolygon.length >= 3 && isPointInPolygon({ x: el.x, y: el.y }, spacePolygon));
 
     if (isInside) {
       movedElementIds.add(el.id);
@@ -291,11 +292,12 @@ export function translateSpace(params: {
     return el;
   });
 
-  // 5. Trasladar tableros eléctricos contenidos o asociados al espacio
+  // 5. Trasladar tableros eléctricos contenidos o asociados al espacio (exclusivamente del mismo nivel)
   const updatedPanels = detachedProject.panels.map((panel) => {
+    const isSameLevel = !panel.levelId || panel.levelId === targetSpace.levelId;
     const isInside =
       panel.spaceId === spaceId ||
-      (spacePolygon.length >= 3 && isPointInPolygon({ x: panel.x, y: panel.y }, spacePolygon));
+      (isSameLevel && spacePolygon.length >= 3 && isPointInPolygon({ x: panel.x, y: panel.y }, spacePolygon));
 
     if (isInside) {
       movedElementIds.add(panel.id);

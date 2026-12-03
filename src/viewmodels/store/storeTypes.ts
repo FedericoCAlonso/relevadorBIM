@@ -182,8 +182,16 @@ export interface ArchitectureSlice {
     newLengthM: number,
     anchorMode?: 'start' | 'end' | 'center' | string
   ) => void;
-  updateVertexPosition: (vertexId: string, newPos: Vector2D) => void;
-  splitSharedVertexForWall: (wallId: string, vertexId: string) => string;
+  updateVertexPosition: (
+    vertexId: string,
+    newPos: Vector2D,
+    options?: { skipHistory?: boolean }
+  ) => void;
+  splitSharedVertexForWall: (
+    wallId: string,
+    vertexId: string,
+    options?: { skipHistory?: boolean }
+  ) => string;
   commitWallVertexDrag: (params: {
     wallId: string;
     draggedVertexId: string;
@@ -191,6 +199,7 @@ export interface ArchitectureSlice {
     mergeWithVertexId?: string;
     draggedEnd: 'start' | 'end';
     oldLength: number;
+    initialProjectSnapshot?: BuildingProject;
   }) => void;
   rotateWall: (wallId: string, deltaAngleDeg: number) => void;
   invertWallDirection: (wallId: string) => void;

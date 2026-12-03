@@ -103,7 +103,7 @@ export function createEmptyProject(name = 'Nuevo Relevamiento'): BuildingProject
       x: 0,
       y: 0,
       heightZ: 1.40,
-      symbolId: 'sym-planta-tablero-principal',
+      symbolId: 'sym-planta-tp',
       isThreePhase: false,
       mainBreakerAmperageA: 32,
       mainDifferentialAmperageA: 40,

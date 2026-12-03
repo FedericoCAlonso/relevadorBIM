@@ -574,7 +574,7 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
       get().autoDetectSpaces();
     },
 
-    updateVertexPosition: (vertexId, newPos) => {
+    updateVertexPosition: (vertexId, newPos, options) => {
       set((state) => ({
         project: {
           ...state.project,
@@ -584,11 +584,12 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
               : v
           ),
           meta: { ...state.project.meta, updatedAt: Date.now() }
-        }
+        },
+        ...(options?.skipHistory ? { _skipHistory: true } : {})
       }));
     },
 
-    splitSharedVertexForWall: (wallId, vertexId) => {
+    splitSharedVertexForWall: (wallId, vertexId, options) => {
       const { project } = get();
       const wall = project.walls.find((w) => w.id === wallId);
       if (!wall) return vertexId;
@@ -626,7 +627,8 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
           vertices: [...project.vertices, newVertex],
           walls: updatedWalls,
           meta: { ...project.meta, updatedAt: Date.now() }
-        }
+        },
+        ...(options?.skipHistory ? { _skipHistory: true } : {})
       });
 
       return newVertexId;
@@ -638,7 +640,8 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
       newPos,
       mergeWithVertexId,
       draggedEnd,
-      oldLength
+      oldLength,
+      initialProjectSnapshot
     }) => {
       const { project } = get();
       const wall = project.walls.find((w) => w.id === wallId);
@@ -694,6 +697,15 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
         });
         return { ...op, distanceAlongWall: adjustedDistance };
       });
+
+      if (initialProjectSnapshot) {
+        // Restaurar estado base pre-drag sin historial para que el commit siguiente
+        // capture exactamente 1 snapshot atómico en undoStack y persista 1 sola vez.
+        set({
+          project: initialProjectSnapshot,
+          _skipHistory: true
+        });
+      }
 
       set({
         project: {

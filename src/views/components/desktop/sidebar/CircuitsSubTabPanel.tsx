@@ -317,7 +317,6 @@ export const CircuitsSubTabPanel: React.FC<CircuitsSubTabPanelProps> = memo(({
                 const bocasCount = project.electricalElements.filter(
                   (e) => !e.isPanel && !e.isTerminalReference && e.symbolId !== 'sym-terminal-referencia' && e.circuitId === circ.id
                 ).length;
-                const isOverloaded = (circ.type === 'IUG' || circ.type === 'TUG') && bocasCount > 15;
                 const targetPanel = circ.targetPanelId
                   ? project.panels.find((p) => p.id === circ.targetPanelId)
                   : null;
@@ -383,12 +382,8 @@ export const CircuitsSubTabPanel: React.FC<CircuitsSubTabPanelProps> = memo(({
                       <span>
                         TM: <strong>{circ.breakerAmperageA || 16}A</strong> · Cable: <strong>{circ.wireSectionBaseMM2 || 2.5} mm²</strong>
                       </span>
-                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                        isOverloaded
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-slate-100 text-slate-700'
-                      }`}>
-                        {bocasCount} bocas {isOverloaded && '(>15)'}
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                        {bocasCount} bocas
                       </span>
                     </div>
                   </div>

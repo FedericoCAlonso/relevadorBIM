@@ -32,6 +32,7 @@ import { BulkEditModal } from './views/components/electrical/BulkEditModal';
 import { WallElevationModal } from './views/components/architecture/WallElevationModal';
 import { CeilingPlanModal } from './views/components/architecture/CeilingPlanModal';
 import { useWallElevationStore } from './viewmodels/useWallElevationViewModel';
+import { useCeilingPlanStore } from './viewmodels/useCeilingPlanViewModel';
 import { useUnderlaySheetViewModel } from './viewmodels/useUnderlaySheetViewModel';
 import { usePatternDetectorViewModel } from './viewmodels/usePatternDetectorViewModel';
 import { UnderlayCalibrationModal } from './views/components/underlay/UnderlayCalibrationModal';
@@ -220,9 +221,67 @@ export function App() {
   
   useEffect(() => {
     handleKeyDownRef.current = (e: KeyboardEvent) => {
-      // Ignorar si el usuario está escribiendo en un input o textarea
-      const target = e.target as HTMLElement;
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
+      // Ignorar si el usuario está escribiendo o interactuando con un control de formulario
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const elevationActive = Boolean(useWallElevationStore.getState().target);
+      const ceilingActive = Boolean(useCeilingPlanStore.getState().activeSpaceId);
+      const hasOpenModal = Boolean(
+        showComputoModal ||
+          showMainMenu ||
+          showSettingsModal ||
+          showExportModal ||
+          showBlueprintPrintModal ||
+          showTeeModal ||
+          showOpeningModal ||
+          (showElementModal && selectedElectricalElement) ||
+          (showConduitModal && selectedConduit) ||
+          showBranchModal ||
+          showCircuitsModal ||
+          showElectricalReportModal ||
+          showBatchSelectModal ||
+          showBulkEditModal ||
+          editingSpaceId ||
+          showCalibrationModal ||
+          showUnderlayAdjustModal ||
+          voiceAssistant.isModalOpen ||
+          elevationActive ||
+          ceilingActive
+      );
+
+      // Si hay un modal abierto, impedir que atajos globales del lienzo (Delete/Backspace/S/R/Enter)
+      // muten o borren entidades detrás del diálogo.
+      if (hasOpenModal) {
+        if (e.key === 'Escape' && !elevationActive) {
+          if (showBranchModal) setShowBranchModal(false);
+          else if (showConduitModal) setShowConduitModal(false);
+          else if (showElementModal) setShowElementModal(false);
+          else if (showBulkEditModal) setShowBulkEditModal(false);
+          else if (showBatchSelectModal) setShowBatchSelectModal(false);
+          else if (showCircuitsModal) setShowCircuitsModal(false);
+          else if (showElectricalReportModal) setShowElectricalReportModal(false);
+          else if (showBlueprintPrintModal) setShowBlueprintPrintModal(false);
+          else if (showExportModal) setShowExportModal(false);
+          else if (showComputoModal) setShowComputoModal(false);
+          else if (showSettingsModal) setShowSettingsModal(false);
+          else if (showMainMenu) setShowMainMenu(false);
+          else if (showTeeModal) setShowTeeModal(false);
+          else if (showOpeningModal) setShowOpeningModal(false);
+          else if (editingSpaceId) setEditingSpaceId(null);
+          else if (showUnderlayAdjustModal) closeUnderlayAdjustModal();
+          else if (showCalibrationModal) cancelUnderlayCalibration();
+          else if (voiceAssistant.isModalOpen) voiceAssistant.setIsModalOpen(false);
+          else if (ceilingActive) useCeilingPlanStore.getState().closeCeilingPlan();
+        }
         return;
       }
 

@@ -595,7 +595,12 @@ function tryParsePlaceElement(text: string): PlaceElementIntent | null {
  * - "unir las dos bocas de iluminacion por losa"
  */
 function tryParseConnectConduit(text: string): ConnectConduitIntent | null {
-  if (!text.includes('conect') && !text.includes('uni') && !text.includes('tirar cano') && !text.includes('tirar caño')) {
+  const hasConnectVerb =
+    text.includes('conect') ||
+    /\bun[ií](?:r|lo|la|los|las|me|mos|s)?\b/.test(text) ||
+    text.includes('tirar cano') ||
+    text.includes('tirar caño');
+  if (!hasConnectVerb) {
     return null;
   }
 
@@ -633,7 +638,7 @@ function tryParseConnectConduit(text: string): ConnectConduitIntent | null {
  * - "tension fase neutro 225 volts"
  */
 function tryParseRecordMeasurement(text: string): RecordMeasurementIntent | null {
-  const isPat = text.includes('pat') || text.includes('puesta a tierra') || text.includes('jabalina');
+  const isPat = /\bpat\b/.test(text) || text.includes('puesta a tierra') || text.includes('jabalina');
   const isVolt = text.includes('tension') || text.includes('volt');
   const isCurrent = text.includes('corriente') || text.includes('amper');
 

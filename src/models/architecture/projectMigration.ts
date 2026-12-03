@@ -9,25 +9,36 @@
  */
 
 import type { BuildingProject } from './BuildingProject';
+import { createDefaultLevel } from './Level';
 import type { Circuit, Panel } from '../electrical/ElectricalModel';
 import { createDefaultMaterialCatalog } from '../electrical/electricalStandards';
+import { normalizeSymbolId } from '../electrical/symbolsLib';
 import { CIRCUIT_COLOR_PALETTE } from '../../config';
 
 /**
  * Normaliza un proyecto cargado desde persistencia o archivo JSON,
- * migrando tableros legacy vinculados por `elementId` a entidades `Panel` autónomas.
+ * migrando tableros legacy vinculados por `elementId` a entidades `Panel` autónomas,
+ * normalizando IDs de símbolos heredados y garantizando colecciones base válidas.
  */
 export function migrateLoadedProject(project: BuildingProject): BuildingProject {
+  const rawLevels = Array.isArray(project.levels) && project.levels.length > 0
+    ? project.levels
+    : [createDefaultLevel()];
+  const activeLevelId = project.activeLevelId || rawLevels[0].id;
+  const rawElements = Array.isArray(project.electricalElements) ? project.electricalElements : [];
+  const rawPanels = Array.isArray(project.panels) ? project.panels : [];
+  const rawConduits = Array.isArray(project.conduits) ? project.conduits : [];
+
   const elementIdToPanelId = new Map<string, string>();
-  for (const p of project.panels || []) {
+  for (const p of rawPanels) {
     if (p.elementId) {
       elementIdToPanelId.set(p.elementId, p.id);
     }
   }
 
-  const migratedPanels: Panel[] = (project.panels || []).map((p) => {
+  const migratedPanels: Panel[] = rawPanels.map((p) => {
     const legacyEl = p.elementId
-      ? project.electricalElements.find((e) => e.id === p.elementId)
+      ? rawElements.find((e) => e.id === p.elementId)
       : null;
 
     const hasIncomings = p.incomings && p.incomings.length > 0;
@@ -50,12 +61,20 @@ export function migrateLoadedProject(project: BuildingProject): BuildingProject 
           }
         ];
 
+    const rawSymbolId =
+      p.symbolId ||
+      legacyEl?.symbolId ||
+      (p.type === 'principal' ? 'sym-planta-tp' : 'sym-planta-ts');
+
+    const hasNonZeroCoords =
+      (p.x !== undefined && p.x !== 0) || (p.y !== undefined && p.y !== 0);
+
     return {
       ...p,
       x: p.x ?? legacyEl?.x ?? 0,
       y: p.y ?? legacyEl?.y ?? 0,
       heightZ: p.heightZ ?? legacyEl?.heightZ ?? 1.4,
-      levelId: p.levelId || legacyEl?.levelId || project.activeLevelId || 'level-1',
+      levelId: p.levelId || legacyEl?.levelId || activeLevelId,
       spaceId: p.spaceId || legacyEl?.spaceId || 'espacio-principal',
       wallId: p.wallId ?? legacyEl?.wallId ?? null,
       wallOffset: p.wallOffset ?? legacyEl?.wallOffset,
@@ -64,36 +83,85 @@ export function migrateLoadedProject(project: BuildingProject): BuildingProject 
       isPlaced:
         p.isPlaced !== undefined
           ? p.isPlaced
-          : Boolean(legacyEl || (p.x !== undefined && p.x !== 0)),
-      symbolId:
-        p.symbolId ||
-        legacyEl?.symbolId ||
-        (p.type === 'principal'
-          ? 'sym-planta-tablero-principal'
-          : 'sym-planta-tablero-seccional'),
+          : Boolean(legacyEl || p.wallId || hasNonZeroCoords),
+      symbolId: normalizeSymbolId(rawSymbolId),
       hasEarthBar: p.hasEarthBar ?? true,
       incomings: defaultIncomings
     };
   });
 
-  const migratedConduits = (project.conduits || []).map((c) => ({
+  // Rescatar elementos legacy con `isPanel: true` que no tenían un `Panel` en `project.panels`
+  for (const el of rawElements) {
+    if (el.isPanel && !elementIdToPanelId.has(el.id)) {
+      const rescuedPanelId = `pan-migrated-${el.id}`;
+      elementIdToPanelId.set(el.id, rescuedPanelId);
+      const isPrincipal = el.symbolId.includes('principal') || el.symbolId === 'sym-planta-tp';
+      migratedPanels.push({
+        id: rescuedPanelId,
+        name: el.label || (isPrincipal ? 'Tablero Principal' : 'Tablero Seccional'),
+        type: isPrincipal ? 'principal' : 'seccional',
+        levelId: el.levelId || activeLevelId,
+        spaceId: el.spaceId || 'espacio-principal',
+        wallId: el.wallId ?? null,
+        wallOffset: el.wallOffset,
+        x: el.x,
+        y: el.y,
+        heightZ: el.heightZ ?? 1.4,
+        rotation: el.rotation ?? 0,
+        side: el.side,
+        isPlaced: true,
+        symbolId: normalizeSymbolId(el.symbolId || (isPrincipal ? 'sym-planta-tp' : 'sym-planta-ts')),
+        isThreePhase: false,
+        mainBreakerAmperageA: 32,
+        mainDifferentialAmperageA: 40,
+        hasEarthBar: true,
+        incomings: [
+          {
+            id: `inc-${rescuedPanelId}-grid`,
+            sourceType: isPrincipal ? 'grid_meter' : 'upstream_panel',
+            name: isPrincipal ? 'Acometida Red (Distribuidora)' : 'Alimentador Seccional',
+            voltageV: 220,
+            phases: 1,
+            mainBreakerAmperageA: 32,
+            mainDifferentialAmperageA: 40,
+            isDefaultActive: true
+          }
+        ]
+      });
+    }
+  }
+
+  const migratedConduits = rawConduits.map((c) => ({
     ...c,
     fromElementId: elementIdToPanelId.get(c.fromElementId) || c.fromElementId,
     toElementId: elementIdToPanelId.get(c.toElementId) || c.toElementId
   }));
 
-  const migratedElements = (project.electricalElements || []).filter(
-    (el) => !el.isPanel && !elementIdToPanelId.has(el.id)
-  );
+  const migratedElements = rawElements
+    .filter((el) => !el.isPanel && !elementIdToPanelId.has(el.id))
+    .map((el) => ({
+      ...el,
+      symbolId: normalizeSymbolId(el.symbolId)
+    }));
 
   return {
     ...project,
+    activeLevelId,
+    levels: rawLevels,
+    vertices: Array.isArray(project.vertices) ? project.vertices : [],
+    walls: Array.isArray(project.walls) ? project.walls : [],
+    openings: Array.isArray(project.openings) ? project.openings : [],
+    spaces: Array.isArray(project.spaces) ? project.spaces : [],
+    circuits: Array.isArray(project.circuits) ? project.circuits : [],
+    verticalPortals: Array.isArray(project.verticalPortals) ? project.verticalPortals : [],
+    columns: Array.isArray(project.columns) ? project.columns : [],
+    beams: Array.isArray(project.beams) ? project.beams : [],
     panels: migratedPanels,
     conduits: migratedConduits,
     electricalElements: migratedElements,
     materialCatalog: project.materialCatalog || createDefaultMaterialCatalog(),
     underlaySheets: project.underlaySheets || {},
-    dimensions: project.dimensions || []
+    dimensions: Array.isArray(project.dimensions) ? project.dimensions : []
   };
 }
 
@@ -105,12 +173,14 @@ export function buildDefaultPanelsAndCircuits(
   project: BuildingProject,
   now: number = Date.now()
 ): { panels: Panel[]; circuits: Circuit[] } | null {
-  if (project.circuits.length > 0) return null;
+  const existingCircuits = Array.isArray(project.circuits) ? project.circuits : [];
+  if (existingCircuits.length > 0) return null;
 
-  const panelId = project.panels[0]?.id || `pan-${now}`;
+  const existingPanels = Array.isArray(project.panels) ? project.panels : [];
+  const panelId = existingPanels[0]?.id || `pan-${now}`;
   const panels: Panel[] =
-    project.panels.length > 0
-      ? project.panels
+    existingPanels.length > 0
+      ? existingPanels
       : [
           {
             id: panelId,
@@ -122,7 +192,7 @@ export function buildDefaultPanelsAndCircuits(
             y: 0,
             heightZ: 1.4,
             isPlaced: false,
-            symbolId: 'sym-planta-tablero-principal',
+            symbolId: 'sym-planta-tp',
             isThreePhase: false,
             mainBreakerAmperageA: 32,
             mainDifferentialAmperageA: 40,

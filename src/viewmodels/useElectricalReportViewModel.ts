@@ -208,8 +208,8 @@ export function computeElectricalReport(project: BuildingProject): ElectricalRep
       isManualLength = true;
     } else if (circuitConduits.length > 0) {
       for (const c of circuitConduits) {
-        const fromEl = elementsMap.get(c.fromElementId);
-        const toEl = elementsMap.get(c.toElementId);
+        const fromEl = elementsMap.get(c.fromElementId) ?? panelsMap.get(c.fromElementId);
+        const toEl = elementsMap.get(c.toElementId) ?? panelsMap.get(c.toElementId);
         const len =
           c.manualLengthM ||
           (fromEl && toEl

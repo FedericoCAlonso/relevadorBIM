@@ -36,14 +36,25 @@ export function downloadProjectJson(project: BuildingProject): void {
 }
 
 export function parseProjectJson(jsonStr: string): BuildingProject {
-  const parsed = JSON.parse(jsonStr);
-  const project = parsed.project || parsed;
+  const parsed: unknown = JSON.parse(jsonStr);
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('El archivo seleccionado no corresponde a un proyecto válido de RelevadorBIM.');
+  }
+  const container = parsed as { project?: unknown };
+  const candidate = (container.project ?? parsed) as Partial<BuildingProject> | null;
 
-  if (!project || !project.meta || !Array.isArray(project.levels) || !Array.isArray(project.walls)) {
+  if (
+    !candidate ||
+    typeof candidate !== 'object' ||
+    !candidate.meta ||
+    typeof candidate.meta !== 'object' ||
+    !Array.isArray(candidate.levels) ||
+    !Array.isArray(candidate.walls)
+  ) {
     throw new Error('El archivo seleccionado no corresponde a un proyecto válido de RelevadorBIM.');
   }
 
-  return project as BuildingProject;
+  return candidate as BuildingProject;
 }
 
 function getLocalStorage(): Storage | null {
@@ -60,19 +71,42 @@ function getLocalStorage(): Storage | null {
 
 export const RELEVADOR_BIM_LOCAL_STORAGE_KEY = 'relevadorbim_offline_project_v1';
 
+function serializeCompactProjectForStorage(project: BuildingProject, stripUnderlayImages: boolean): string {
+  const projectToStore = stripUnderlayImages && project.underlaySheets
+    ? { ...project, underlaySheets: {} }
+    : project;
+  return JSON.stringify({
+    app: 'RelevadorBIM',
+    version: '1.0.0',
+    exportedAt: new Date().toISOString(),
+    project: projectToStore
+  });
+}
+
 /**
- * Guarda automáticamente una instantánea del proyecto en localStorage para
- * garantizar resiliencia total y cero pérdida de datos en relevamientos de campo sin conexión.
+ * Guarda automáticamente una instantánea compacta del proyecto en localStorage.
+ * Si el proyecto supera la cuota (~5 MB, típico al adjuntar planos PDF/PNG en base64),
+ * intenta guardar una versión sin las imágenes pesadas (que se resguardan íntegras en IndexedDB).
  */
 export function saveProjectToLocalStorage(project: BuildingProject): boolean {
   const storage = getLocalStorage();
   if (!storage) return false;
   try {
-    const jsonStr = exportProjectToJson(project);
-    storage.setItem(RELEVADOR_BIM_LOCAL_STORAGE_KEY, jsonStr);
+    storage.setItem(
+      RELEVADOR_BIM_LOCAL_STORAGE_KEY,
+      serializeCompactProjectForStorage(project, false)
+    );
     return true;
   } catch {
-    return false;
+    try {
+      storage.setItem(
+        RELEVADOR_BIM_LOCAL_STORAGE_KEY,
+        serializeCompactProjectForStorage(project, true)
+      );
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 

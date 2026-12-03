@@ -11,9 +11,11 @@ import { createDefaultLevel, type Level } from '../../architecture/Level';
 import { CAD_ELECTRICAL_STYLES } from '../../../config';
 
 describe('electricalCanvasModel - cálculos visuales de planta eléctrica', () => {
-  it('resolvePanelSymbolId distingue principal y seccional y respeta override', () => {
-    expect(resolvePanelSymbolId({ type: 'principal' })).toBe('sym-planta-tablero-principal');
-    expect(resolvePanelSymbolId({ type: 'seccional' })).toBe('sym-planta-tablero-seccional');
+  it('resolvePanelSymbolId distingue principal y seccional, normaliza alias legacy y respeta override', () => {
+    expect(resolvePanelSymbolId({ type: 'principal' })).toBe('sym-planta-tp');
+    expect(resolvePanelSymbolId({ type: 'seccional' })).toBe('sym-planta-ts');
+    expect(resolvePanelSymbolId({ type: 'principal', symbolId: 'sym-planta-tablero-principal' })).toBe('sym-planta-tp');
+    expect(resolvePanelSymbolId({ type: 'seccional', symbolId: 'sym-planta-tablero-seccional' })).toBe('sym-planta-ts');
     expect(resolvePanelSymbolId({ type: 'principal', symbolId: 'custom-sym' })).toBe('custom-sym');
   });
 

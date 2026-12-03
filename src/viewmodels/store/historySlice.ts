@@ -12,7 +12,6 @@ import type { BuildingProject } from '../../models/architecture/BuildingProject'
 import { createEmptyProject } from '../../models/architecture/BuildingProject';
 import { migrateLoadedProject } from '../../models/architecture/projectMigration';
 import {
-  saveProjectToLocalStorage,
   loadProjectFromLocalStorage,
   clearProjectFromLocalStorage
 } from '../../services/projectBackupService';
@@ -30,15 +29,23 @@ import {
 
 /**
  * Clona un `BuildingProject` para el historial de Deshacer/Rehacer.
- * Preserva las referencias pesadas inmutables de `imageUrl` en `underlaySheets`
- * mientras clona profundamente la geometría, electricidad y metadatos.
+ * Preserva las referencias pesadas inmutables de `underlaySheets` (evitando
+ * duplicar DataURLs base64 de varios MB en cada snapshot) mientras clona
+ * profundamente la geometría, electricidad y metadatos.
  */
 export function cloneProject(project: BuildingProject): BuildingProject {
-  if (typeof structuredClone === 'function') {
-    return structuredClone(project);
-  }
-  return JSON.parse(JSON.stringify(project));
+  const { underlaySheets, ...rest } = project;
+  const clonedRest =
+    typeof structuredClone === 'function'
+      ? structuredClone(rest)
+      : JSON.parse(JSON.stringify(rest));
+  return {
+    ...clonedRest,
+    underlaySheets: underlaySheets ? { ...underlaySheets } : {}
+  };
 }
+
+let loadProjectSeq = 0;
 
 /**
  * Envuelve el `rawSet` de Zustand para capturar automáticamente una instantánea
@@ -59,8 +66,8 @@ export function createHistoryWrappedSet(rawSet: StoreSet): StoreSet {
       }
 
       if ('project' in nextPartial && nextPartial.project && nextPartial.project !== state.project) {
-        saveProjectToLocalStorage(nextPartial.project);
-        saveProjectToIndexedDb(nextPartial.project);
+        // `saveProjectToIndexedDb` actualiza también el espejo rápido de localStorage (una sola vez).
+        void saveProjectToIndexedDb(nextPartial.project);
         const currentEntry: ProjectHistoryEntry = {
           project: cloneProject(state.project),
           activeAnchorVertexId: state.activeAnchorVertexId
@@ -110,8 +117,7 @@ export function createHistorySlice(
         nextRedoStack.pop();
       }
 
-      saveProjectToLocalStorage(prevEntry.project);
-      saveProjectToIndexedDb(prevEntry.project);
+      void saveProjectToIndexedDb(prevEntry.project);
 
       rawSet({
         project: prevEntry.project,
@@ -142,8 +148,7 @@ export function createHistorySlice(
         nextUndoStack.shift();
       }
 
-      saveProjectToLocalStorage(nextEntry.project);
-      saveProjectToIndexedDb(nextEntry.project);
+      void saveProjectToIndexedDb(nextEntry.project);
 
       rawSet({
         project: nextEntry.project,
@@ -213,8 +218,7 @@ export function createHistorySlice(
 
     loadProject: (project) => {
       const migrated = migrateLoadedProject(project);
-      saveProjectToLocalStorage(migrated);
-      saveProjectToIndexedDb(migrated);
+      void saveProjectToIndexedDb(migrated);
       set({
         project: migrated,
         selectedEntity: null,
@@ -229,7 +233,11 @@ export function createHistorySlice(
     },
 
     loadProjectById: async (id: string) => {
+      const reqSeq = ++loadProjectSeq;
       const loaded = await loadProjectFromIndexedDb(id);
+      if (reqSeq !== loadProjectSeq) {
+        return false;
+      }
       if (loaded) {
         get().loadProject(loaded);
         return true;
@@ -243,7 +251,6 @@ export function createHistorySlice(
         await saveProjectToIndexedDb(current);
       }
       const newProj = createEmptyProject(name || 'Nuevo Relevamiento');
-      await saveProjectToIndexedDb(newProj);
       get().loadProject(newProj);
     },
 

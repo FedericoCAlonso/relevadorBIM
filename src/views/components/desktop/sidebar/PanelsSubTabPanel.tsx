@@ -8,6 +8,7 @@ import {
 import { useProjectStore } from '../../../../viewmodels/useProjectStore';
 import type { Panel, PanelType } from '../../../../models/electrical/ElectricalModel';
 import { countPanelBocas } from '../../../../models/electrical/electricalBranch';
+import { resolvePanelSymbolId } from '../../../../models/electrical/electricalCanvasModel';
 
 interface PanelFormProps {
   panel?: Panel | null;
@@ -207,7 +208,7 @@ export const PanelsSubTabPanel: React.FC<PanelsSubTabPanelProps> = memo(({
         y: 0,
         heightZ: 1.40,
         isPlaced: false,
-        symbolId: data.type === 'principal' ? 'sym-planta-tablero-principal' : 'sym-planta-tablero-seccional',
+        symbolId: resolvePanelSymbolId({ type: data.type }),
         isThreePhase: data.isThreePhase,
         mainBreakerAmperageA: data.breakerA,
         mainDifferentialAmperageA: data.diffA,

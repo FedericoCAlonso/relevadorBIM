@@ -70,7 +70,23 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,mjs}'],
-        maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
+        // Excluir motores opcionales pesados (WebLLM ~6 MB y PDF.js ~2.6 MB) del precache inicial
+        // para que la instalación PWA en redes móviles de obra sea rápida y liviana.
+        globIgnores: ['**/vendor-mlc-llm*.js', '**/vendor-pdfjs*.js', '**/pdf.worker*.mjs'],
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/(vendor-mlc-llm|vendor-pdfjs|pdf\.worker).*\.(js|mjs)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'relevadorbim-ondemand-engines',
+              expiration: {
+                maxEntries: 10,
+                maxAgeSeconds: 60 * 60 * 24 * 30
+              }
+            }
+          }
+        ],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true

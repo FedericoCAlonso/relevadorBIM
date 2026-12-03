@@ -32,14 +32,48 @@ export interface ElectricalSymbolDefinition {
   uso?: 'planta' | 'unifilar' | 'ambos';
 }
 
-export const SYMBOL_CATEGORIES: SymbolCategory[] = (symbolsData as any).categories || [];
-export const ALL_SYMBOLS: ElectricalSymbolDefinition[] = (symbolsData as any).symbols || [];
+interface SymbolsJsonSchema {
+  categories?: SymbolCategory[];
+  symbols?: ElectricalSymbolDefinition[];
+}
+
+const typedSymbolsData = symbolsData as unknown as SymbolsJsonSchema;
+
+export const SYMBOL_CATEGORIES: SymbolCategory[] = typedSymbolsData.categories || [];
+export const ALL_SYMBOLS: ElectricalSymbolDefinition[] = typedSymbolsData.symbols || [];
+
+/**
+ * Alias de retrocompatibilidad para IDs de símbolos heredados de versiones anteriores
+ * que no existían literalmente en `symbols.json`.
+ */
+export const LEGACY_SYMBOL_ID_ALIASES: Record<string, string> = {
+  'sym-planta-tablero-principal': 'sym-planta-tp',
+  'sym-planta-tablero-seccional': 'sym-planta-ts',
+  'sym-planta-aplique': 'sym-planta-boca-pared'
+};
+
+/**
+ * Normaliza un ID de símbolo aplicando alias de retrocompatibilidad si corresponde.
+ */
+export function normalizeSymbolId(symbolId: string): string {
+  return LEGACY_SYMBOL_ID_ALIASES[symbolId] ?? symbolId;
+}
 
 /**
  * Obtiene todos los símbolos aptos para dibujo en planta de arquitectura.
  */
 export function getPlantaSymbols(): ElectricalSymbolDefinition[] {
   return ALL_SYMBOLS.filter(s => s.uso === 'planta' || s.uso === 'ambos' || !s.uso);
+}
+
+/**
+ * Obtiene únicamente las categorías que poseen al menos un símbolo apto para planta,
+ * preservando el orden oficial del catálogo (expone Iluminación, Tomacorrientes,
+ * Tableros y Cajas de Pase/Derivación sin truncamientos hardcodeados).
+ */
+export function getPlantaSymbolCategories(): SymbolCategory[] {
+  const plantaCategoryIds = new Set(getPlantaSymbols().map(s => s.categoria));
+  return SYMBOL_CATEGORIES.filter(cat => plantaCategoryIds.has(cat.id));
 }
 
 /**
@@ -50,10 +84,11 @@ export function getSymbolsByCategory(categoryId: string): ElectricalSymbolDefini
 }
 
 /**
- * Busca un símbolo por su ID único.
+ * Busca un símbolo por su ID único (resolviendo automáticamente alias heredados).
  */
 export function getSymbolById(symbolId: string): ElectricalSymbolDefinition | undefined {
-  return ALL_SYMBOLS.find(s => s.id === symbolId);
+  const canonicalId = normalizeSymbolId(symbolId);
+  return ALL_SYMBOLS.find(s => s.id === canonicalId);
 }
 
 /**

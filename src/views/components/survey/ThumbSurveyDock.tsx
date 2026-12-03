@@ -24,7 +24,7 @@ import { type DimensionLine, calculateDimensionDistance } from '../../../models/
 import type { ConduitRoutingMode, ConduitRoutingPlane } from '../../../models/electrical/ElectricalModel';
 import { getWallLength, flipWallMountedNodeSide, type WallJustification } from '../../../models/architecture/Wall';
 import { useElectricalViewModel } from '../../../viewmodels/useElectricalViewModel';
-import { SYMBOL_CATEGORIES, getSymbolsByCategory, getSymbolById } from '../../../models/electrical/symbolsLib';
+import { getPlantaSymbolCategories, getSymbolsByCategory, getSymbolById } from '../../../models/electrical/symbolsLib';
 import { AeaSymbolIcon } from '../electrical/AeaSymbolIcon';
 import {
   Bluetooth,
@@ -1503,7 +1503,7 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
         <>
           {/* Categorías AEA */}
           <div className="flex items-center gap-1 overflow-x-auto scrollbar-none py-0.5 w-full min-w-0">
-            {SYMBOL_CATEGORIES.slice(0, 5).map((cat) => (
+            {getPlantaSymbolCategories().map((cat) => (
               <button
                 key={cat.id}
                 type="button"

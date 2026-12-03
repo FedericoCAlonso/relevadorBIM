@@ -41,7 +41,12 @@ export const BulkEditPanel: React.FC<BulkEditPanelProps> = ({ onDeselectAll }) =
     batchUpdateElectricalElements,
     batchDeriveConduitConductors,
     deleteConduit,
-    deleteElectricalElement
+    deleteElectricalElement,
+    deleteOpening,
+    deleteColumn,
+    deleteBeam,
+    deleteDimensionLine,
+    deleteSpace
   } = useProjectStore();
 
   const [notification, setNotification] = useState<string | null>(null);
@@ -90,20 +95,28 @@ export const BulkEditPanel: React.FC<BulkEditPanelProps> = ({ onDeselectAll }) =
     showFeedback(`¡Conductores auto-calculados en ${selectedConduitIds.length} caños con regla de PE único!`);
   };
 
+  const UNASSIGN_CIRCUIT_SENTINEL = '__UNASSIGN__';
+
   // Manejo de cambio masivo de circuito
-  const handleBatchAssignCircuit = (circuitId: string) => {
+  const handleBatchAssignCircuit = (rawValue: string) => {
+    if (!rawValue) return;
+    const circuitId = rawValue === UNASSIGN_CIRCUIT_SENTINEL ? null : rawValue;
     if (selectedConduitIds.length > 0) {
       batchUpdateConduits(selectedConduitIds, {
-        circuitId: circuitId || null,
+        circuitId,
         circuitIds: circuitId ? [circuitId] : []
       });
     }
     if (selectedElementIds.length > 0) {
       batchUpdateElectricalElements(selectedElementIds, {
-        circuitId: circuitId || null
+        circuitId
       });
     }
-    showFeedback('Circuito asignado al lote seleccionado.');
+    showFeedback(
+      circuitId
+        ? 'Circuito asignado al lote seleccionado.'
+        : 'Circuito desasignado del lote seleccionado.'
+    );
   };
 
   // Manejo de cambio masivo de material de cañería
@@ -138,16 +151,22 @@ export const BulkEditPanel: React.FC<BulkEditPanelProps> = ({ onDeselectAll }) =
     showFeedback(`Tipo de caja actualizado en ${selectedElementIds.length} bocas.`);
   };
 
-  // Eliminación masiva
+  // Eliminación masiva de todas las entidades seleccionadas
   const handleBatchDelete = () => {
     if (!window.confirm(`¿Estás seguro de eliminar los ${selectedEntities.length} elementos seleccionados?`)) {
       return;
     }
-    for (const id of selectedConduitIds) {
-      deleteConduit(id);
+    if (selectedWalls.length > 0) {
+      batchDeleteWalls(selectedWalls.map((w) => w.id));
     }
-    for (const id of selectedElementIds) {
-      deleteElectricalElement(id);
+    for (const entity of selectedEntities) {
+      if (entity.type === 'conduit') deleteConduit(entity.id);
+      else if (entity.type === 'electrical_element') deleteElectricalElement(entity.id);
+      else if (entity.type === 'opening') deleteOpening(entity.id);
+      else if (entity.type === 'column') deleteColumn(entity.id);
+      else if (entity.type === 'beam') deleteBeam(entity.id);
+      else if (entity.type === 'dimension') deleteDimensionLine(entity.id);
+      else if (entity.type === 'space') deleteSpace(entity.id);
     }
     clearSelection();
     onDeselectAll?.();
@@ -249,12 +268,12 @@ export const BulkEditPanel: React.FC<BulkEditPanelProps> = ({ onDeselectAll }) =
           Asignar Circuito a Todo el Lote
         </label>
         <select
+          value=""
           onChange={(e) => handleBatchAssignCircuit(e.target.value)}
-          defaultValue=""
           className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-medium text-slate-800 text-xs focus:ring-1 focus:ring-indigo-500 cursor-pointer"
         >
           <option value="" disabled>Seleccionar circuito para aplicar...</option>
-          <option value="">(Sin circuito / Desasignar)</option>
+          <option value={UNASSIGN_CIRCUIT_SENTINEL}>(Sin circuito / Desasignar)</option>
           {project.circuits.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name} ({c.wireSectionBaseMM2} mm² + PE)

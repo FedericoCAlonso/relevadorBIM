@@ -3,7 +3,7 @@ import { Network, Server, GitFork, Zap } from 'lucide-react';
 import { useProjectStore } from '../../../../viewmodels/useProjectStore';
 import type { WallVertex } from '../../../../models/architecture/Wall';
 import type { Panel } from '../../../../models/electrical/ElectricalModel';
-import { SYMBOL_CATEGORIES, getSymbolsByCategory } from '../../../../models/electrical/symbolsLib';
+import { getPlantaSymbolCategories, getSymbolsByCategory } from '../../../../models/electrical/symbolsLib';
 import { AeaSymbolIcon } from '../../electrical/AeaSymbolIcon';
 import { BulkEditPanel } from '../../electrical/BulkEditPanel';
 import { CircuitsSubTabPanel } from './CircuitsSubTabPanel';
@@ -179,7 +179,7 @@ export const ElectricalTabPanel: React.FC<ElectricalTabPanelProps> = memo(({
 
           {/* Categorías de Símbolos */}
           <div className="flex gap-1 overflow-x-auto pb-1 border-b border-slate-200 scrollbar-none">
-            {SYMBOL_CATEGORIES.slice(0, 4).map((cat) => (
+            {getPlantaSymbolCategories().map((cat) => (
               <button
                 key={cat.id}
                 type="button"

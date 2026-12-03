@@ -13,6 +13,7 @@ import React, { useState } from 'react';
 import { useProjectStore } from '../../../viewmodels/useProjectStore';
 import type { Circuit, CircuitType, Panel, PhaseConductorColor } from '../../../models/electrical/ElectricalModel';
 import { countPanelBocas } from '../../../models/electrical/electricalBranch';
+import { resolvePanelSymbolId } from '../../../models/electrical/electricalCanvasModel';
 import { CircuitColorPicker } from './CircuitColorPicker';
 import {
   CIRCUIT_COLOR_PALETTE,
@@ -208,7 +209,7 @@ export const CircuitsModal: React.FC<CircuitsModalProps> = ({ isOpen, onClose })
       y: 0,
       heightZ: 1.40,
       isPlaced: false,
-      symbolId: panelType === 'principal' ? 'sym-planta-tablero-principal' : 'sym-planta-tablero-seccional',
+      symbolId: resolvePanelSymbolId({ type: panelType }),
       isThreePhase: panelIsThreePhase,
       mainBreakerAmperageA: panelBreakerA,
       mainDifferentialAmperageA: panelDiffA,
@@ -1106,8 +1107,6 @@ export const CircuitsModal: React.FC<CircuitsModalProps> = ({ isOpen, onClose })
                           const bocasCount = project.electricalElements.filter(
                             (e) => !e.isPanel && !e.isTerminalReference && e.symbolId !== 'sym-terminal-referencia' && e.circuitId === circ.id
                           ).length;
-                          const isOverloaded =
-                            (circ.type === 'IUG' || circ.type === 'TUG') && bocasCount > 15;
                           const isEditingThis = editingCircuitId === circ.id;
                           if (isEditingThis) return null;
 
@@ -1263,19 +1262,8 @@ export const CircuitsModal: React.FC<CircuitsModalProps> = ({ isOpen, onClose })
                                 </div>
 
                                 <div className="flex items-center gap-1.5">
-                                  <span
-                                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                                      isOverloaded
-                                        ? 'bg-red-100 text-red-700 font-bold'
-                                        : 'bg-slate-100 text-slate-700'
-                                    }`}
-                                    title={
-                                      isOverloaded
-                                        ? 'Supera las 15 bocas reglamentarias AEA'
-                                        : undefined
-                                    }
-                                  >
-                                    {bocasCount} bocas {isOverloaded && '⚠️'}
+                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                    {bocasCount} bocas
                                   </span>
                                 </div>
                               </div>

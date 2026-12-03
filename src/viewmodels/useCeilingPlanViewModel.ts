@@ -19,7 +19,8 @@ import {
 } from '../models/architecture/ceilingPlan';
 import {
   resolveSpacePolygon,
-  calculatePolygonCentroid
+  calculatePolygonCentroid,
+  isPointInPolygon
 } from '../models/architecture/Space';
 import type { ElectricalElement } from '../models/electrical/ElectricalModel';
 
@@ -167,13 +168,27 @@ export function distributeCeilingBoxesInStore(
   if (!space || positions.length === 0) return [];
 
   if (replaceExisting) {
-    // Buscar elementos existentes en cielorraso pertenecientes a este espacio
-    const existingCeilingElements = store.project.electricalElements.filter(
-      (el) =>
-        el.levelId === space.levelId &&
-        (el.spaceId === spaceId || el.placement === 'ceiling') &&
-        (el.placement === 'ceiling' || el.symbolId.includes('techo') || el.symbolId.includes('dicroica'))
-    );
+    // Buscar exclusivamente bocas en cielorraso pertenecientes a ESTE ambiente
+    // (nunca borrar bocas de techo de otros ambientes de la misma planta).
+    const verticesMap = new Map(store.project.vertices.map((v) => [v.id, v]));
+    const spacePolygon = resolveSpacePolygon(space, verticesMap);
+    const existingCeilingElements = store.project.electricalElements.filter((el) => {
+      if (el.levelId !== space.levelId) return false;
+      const isCeilingBox =
+        el.placement === 'ceiling' ||
+        el.symbolId.includes('techo') ||
+        el.symbolId.includes('dicroica');
+      if (!isCeilingBox) return false;
+      if (el.spaceId === spaceId) return true;
+      // Fallback seguro solo para elementos sin ambiente específico cuya posición cae dentro del recinto
+      if (
+        (!el.spaceId || el.spaceId === 'espacio-principal') &&
+        spacePolygon.length >= 3
+      ) {
+        return isPointInPolygon({ x: el.x, y: el.y }, spacePolygon);
+      }
+      return false;
+    });
     for (const el of existingCeilingElements) {
       store.deleteElectricalElement(el.id);
     }

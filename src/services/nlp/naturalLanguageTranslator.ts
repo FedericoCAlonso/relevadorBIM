@@ -8,7 +8,12 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { useProjectStore } from '../../viewmodels/useProjectStore';
+import {
+  useProjectStore,
+  MAX_PROJECT_UNDO_STACK,
+  type ProjectHistoryEntry
+} from '../../viewmodels/useProjectStore';
+import type { BuildingProject } from '../../models/architecture/BuildingProject';
 import { placeElectricalElementInStore } from '../../viewmodels/useElectricalViewModel';
 import { calculateWallSnap, type Wall } from '../../models/architecture/Wall';
 import { splitWallAtDistance } from '../../models/architecture/WallSplitEngine';
@@ -90,9 +95,10 @@ function executeCreateSpace(
 
   const project = store.project;
   const initialWallCount = project.walls.length;
-  const initialProjectSnapshot = JSON.parse(JSON.stringify(project));
+  const initialSpaceIds = new Set(project.spaces.map((s) => s.id));
+  const initialProjectSnapshot = JSON.parse(JSON.stringify(project)) as BuildingProject;
   const initialAnchorSnapshot = store.activeAnchorVertexId;
-  const initialUndoLength = (store.undoStack || []).length;
+  const initialUndoStack = [...(store.undoStack || [])];
 
   let originX = 0;
   let originY = 0;
@@ -115,7 +121,7 @@ function executeCreateSpace(
         store
       });
       if (res.success) {
-        consolidateSpaceUndo(initialProjectSnapshot, initialAnchorSnapshot, initialUndoLength);
+        consolidateSpaceUndo(initialProjectSnapshot, initialAnchorSnapshot, initialUndoStack);
       }
       return res;
     }
@@ -198,15 +204,17 @@ function executeCreateSpace(
   // Detección automática del nuevo recinto cerrado
   store.autoDetectSpaces();
 
-  // Asignar nombre al nuevo espacio
+  // Asignar nombre al nuevo espacio (identificado por diff de IDs)
   const updatedProject = useProjectStore.getState().project;
-  const newSpace = updatedProject.spaces[updatedProject.spaces.length - 1];
+  const newSpace =
+    updatedProject.spaces.find((s) => !initialSpaceIds.has(s.id)) ??
+    updatedProject.spaces[updatedProject.spaces.length - 1];
   if (newSpace) {
     store.updateSpace(newSpace.id, { name });
   }
 
   // Consolidar en un único paso de deshacer
-  consolidateSpaceUndo(initialProjectSnapshot, initialAnchorSnapshot, initialUndoLength);
+  consolidateSpaceUndo(initialProjectSnapshot, initialAnchorSnapshot, initialUndoStack);
 
   return {
     success: true,
@@ -231,6 +239,7 @@ function createAttachedSpace(params: {
   const { intent, targetSpace, sharedWallOrientation, store } = params;
   const { widthM, lengthM } = intent.dimensions;
   let project = store.project;
+  const existingSpaceIds = new Set(project.spaces.map((s) => s.id));
   let verticesMap = new Map(project.vertices.map((v) => [v.id, v]));
 
   // Identificar los muros que delimitan el targetSpace
@@ -289,7 +298,8 @@ function createAttachedSpace(params: {
     });
 
     if (splitRes) {
-      store.loadProject(splitRes.project);
+      // Actualizar el proyecto sin invocar loadProject (que vaciaría undoStack)
+      useProjectStore.setState({ project: splitRes.project });
       effectiveSharedWall = splitRes.segmentNearFromVertex;
 
       // Actualizar referencias locales tras el split con el estado más reciente del store
@@ -363,7 +373,7 @@ function createAttachedSpace(params: {
   store.autoDetectSpaces();
 
   const updatedProject = useProjectStore.getState().project;
-  const newSpace = updatedProject.spaces.find((s) => s.id !== targetSpace.id);
+  const newSpace = updatedProject.spaces.find((s) => !existingSpaceIds.has(s.id));
   if (newSpace) {
     store.updateSpace(newSpace.id, { name: intent.name });
   }
@@ -818,7 +828,7 @@ function resolveSymbolIdForCategory(cat: string): string {
     case 'iluminacion_techo':
       return 'sym-planta-boca-techo';
     case 'aplique_pared':
-      return 'sym-planta-aplique';
+      return 'sym-planta-boca-pared';
     case 'tablero':
       return 'sym-planta-tp';
     case 'caja_paso':
@@ -848,16 +858,14 @@ function resolveDefaultHeightZ(cat: string): number {
 }
 
 function consolidateSpaceUndo(
-  initialProjectSnapshot: any,
+  initialProjectSnapshot: BuildingProject,
   initialAnchorSnapshot: string | null,
-  initialUndoLength: number
+  initialUndoStack: ProjectHistoryEntry[]
 ): void {
-  const currentState = useProjectStore.getState();
-  const currentUndo = currentState.undoStack || [];
   const consolidatedUndo = [
-    ...currentUndo.slice(0, initialUndoLength),
+    ...initialUndoStack,
     { project: initialProjectSnapshot, activeAnchorVertexId: initialAnchorSnapshot }
-  ];
+  ].slice(-MAX_PROJECT_UNDO_STACK);
   useProjectStore.setState({
     undoStack: consolidatedUndo,
     redoStack: [],
