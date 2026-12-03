@@ -10,6 +10,7 @@
  */
 
 import React, { useMemo, useState } from 'react';
+import { confirmAction } from '../../../viewmodels/useDialogStore';
 import {
   Layers,
   Ruler,
@@ -465,12 +466,13 @@ export const BulkWallEditPanel: React.FC<BulkWallEditPanelProps> = React.memo(
         <div className="pt-2 border-t border-slate-100">
           <button
             type="button"
-            onClick={() => {
-              if (
-                window.confirm(
-                  `¿Estás seguro de eliminar las ${selectedWalls.length} paredes seleccionadas junto con sus aberturas asociadas?`
-                )
-              ) {
+            onClick={async () => {
+              const ok = await confirmAction({
+                title: `Eliminar ${selectedWalls.length} paredes`,
+                message: 'Se eliminarán las paredes seleccionadas junto con sus aberturas asociadas.',
+                confirmLabel: 'Eliminar'
+              });
+              if (ok) {
                 onBatchDelete();
               }
             }}

@@ -8,6 +8,7 @@
 
 import React, { useRef, useState } from 'react';
 import { useProjectStore } from '../../../viewmodels/useProjectStore';
+import { confirmAction, notifyMessage, promptText } from '../../../viewmodels/useDialogStore';
 import { downloadProjectJson, parseProjectJson } from '../../../services/projectBackupService';
 import { ProjectManagerModal } from './ProjectManagerModal';
 import {
@@ -92,10 +93,16 @@ export const MainMenuModal: React.FC<MainMenuModalProps> = ({
 
   if (!isOpen && !isProjectManagerOpen) return null;
 
-  const handleNewProject = () => {
-    const name = window.prompt('Nombre del nuevo relevamiento:', 'Nuevo Relevamiento');
+  const handleNewProject = async () => {
+    const name = await promptText({
+      title: 'Nuevo relevamiento',
+      message: 'Ingresa el nombre de la nueva obra:',
+      defaultValue: 'Nuevo Relevamiento',
+      placeholder: 'Ej: PH Palermo — PB',
+      confirmLabel: 'Crear obra'
+    });
     if (name !== null) {
-      createNewProject(name);
+      createNewProject(name.trim() || 'Nuevo Relevamiento');
       onClose();
     }
   };
@@ -115,10 +122,10 @@ export const MainMenuModal: React.FC<MainMenuModalProps> = ({
         const text = event.target?.result as string;
         const imported = parseProjectJson(text);
         loadProject(imported);
-        alert('¡Proyecto cargado exitosamente!');
+        notifyMessage('Proyecto cargado exitosamente.', 'success');
         onClose();
-      } catch (err: any) {
-        alert(err.message || 'Error al procesar el archivo JSON.');
+      } catch (err: unknown) {
+        notifyMessage(err instanceof Error ? err.message : 'Error al procesar el archivo JSON.', 'error');
       }
     };
     reader.readAsText(file);
@@ -323,8 +330,13 @@ export const MainMenuModal: React.FC<MainMenuModalProps> = ({
                 {onRemoveUnderlay && (
                   <button
                     type="button"
-                    onClick={() => {
-                      if (window.confirm('¿Deseas quitar el plano de fondo de este nivel?')) {
+                    onClick={async () => {
+                      const ok = await confirmAction({
+                        title: 'Quitar plano de fondo',
+                        message: '¿Deseas quitar el plano de fondo de este nivel?',
+                        confirmLabel: 'Quitar'
+                      });
+                      if (ok) {
                         onRemoveUnderlay();
                         onClose();
                       }

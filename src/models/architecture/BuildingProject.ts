@@ -133,7 +133,7 @@ export function createEmptyProject(name = 'Nuevo Relevamiento'): BuildingProject
       wireSectionBaseMM2: 1.5,
       breakerAmperageA: 10,
       color: '#2563eb', // Azul reglamentario
-      description: 'Circuito de Iluminación Uso General (máx 15 bocas)'
+      description: 'Circuito de Iluminación Uso General'
     },
     {
       id: `circ-${now}-2`,
@@ -144,7 +144,7 @@ export function createEmptyProject(name = 'Nuevo Relevamiento'): BuildingProject
       wireSectionBaseMM2: 2.5,
       breakerAmperageA: 16,
       color: '#ea580c', // Naranja reglamentario
-      description: 'Circuito de Tomas de Uso General (máx 15 bocas)'
+      description: 'Circuito de Tomas de Uso General'
     },
     {
       id: `circ-${now}-3`,

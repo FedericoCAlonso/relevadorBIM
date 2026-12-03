@@ -11,6 +11,7 @@
 import React, { useState, useMemo } from 'react';
 import { DEFAULT_CONDUIT_MATERIAL } from '../../../config';
 import { useProjectStore } from '../../../viewmodels/useProjectStore';
+import { confirmAction } from '../../../viewmodels/useDialogStore';
 import { getSizesForConduitType } from '../../../models/electrical/electricalStandards';
 import type { ConduitMaterial } from '../../../models/electrical/ElectricalModel';
 import {
@@ -152,8 +153,13 @@ export const BulkEditPanel: React.FC<BulkEditPanelProps> = ({ onDeselectAll }) =
   };
 
   // Eliminación masiva de todas las entidades seleccionadas
-  const handleBatchDelete = () => {
-    if (!window.confirm(`¿Estás seguro de eliminar los ${selectedEntities.length} elementos seleccionados?`)) {
+  const handleBatchDelete = async () => {
+    const ok = await confirmAction({
+      title: `Eliminar ${selectedEntities.length} elementos`,
+      message: 'Se eliminarán todos los elementos seleccionados del plano.',
+      confirmLabel: 'Eliminar'
+    });
+    if (!ok) {
       return;
     }
     if (selectedWalls.length > 0) {

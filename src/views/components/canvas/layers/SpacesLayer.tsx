@@ -12,6 +12,7 @@ import {
 import { getSpaceOrthogonalDimensions } from '../../../../models/architecture/SpaceOrthogonalResize';
 import { calculateSpaceWallReferences } from '../../../../models/architecture/spaceWallReference';
 import { useWallElevationStore } from '../../../../viewmodels/useWallElevationViewModel';
+import { confirmAction } from '../../../../viewmodels/useDialogStore';
 import type { Wall, WallVertex } from '../../../../models/architecture/Wall';
 import {
   getSpaceSurfaceKind,
@@ -429,9 +430,14 @@ export const SpacesLayer: React.FC<SpacesLayerProps> = React.memo(
 
                 {onDeleteSpace && (
                   <g
-                    onClick={(e) => {
+                    onClick={async (e) => {
                       e.stopPropagation();
-                      if (window.confirm(`¿Eliminar ambiente "${space.name}"? Los muros compartidos se preservarán intactos.`)) {
+                      const ok = await confirmAction({
+                        title: `Eliminar ambiente "${space.name}"`,
+                        message: 'Los muros compartidos con otros ambientes se preservarán intactos.',
+                        confirmLabel: 'Eliminar'
+                      });
+                      if (ok) {
                         onDeleteSpace(space.id);
                       }
                     }}

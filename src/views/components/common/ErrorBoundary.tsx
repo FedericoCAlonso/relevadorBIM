@@ -25,6 +25,7 @@ interface ErrorBoundaryState {
   error: Error | null;
   errorInfo: React.ErrorInfo | null;
   showDetails: boolean;
+  backupFeedback: string | null;
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -34,7 +35,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       hasError: false,
       error: null,
       errorInfo: null,
-      showDetails: false
+      showDetails: false,
+      backupFeedback: null
     };
   }
 
@@ -60,6 +62,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       const currentProject = useProjectStore.getState().project;
       if (currentProject) {
         downloadProjectJson(currentProject);
+        this.setState({ backupFeedback: 'Respaldo descargado correctamente.' });
         return;
       }
     } catch {
@@ -72,9 +75,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         const parsed = JSON.parse(raw);
         const proj = parsed.project || parsed;
         downloadProjectJson(proj);
+        this.setState({ backupFeedback: 'Respaldo recuperado desde almacenamiento local.' });
+        return;
       }
+      this.setState({ backupFeedback: 'No se encontró un respaldo local disponible.' });
     } catch {
-      alert('No se pudo generar el archivo de respaldo automático.');
+      this.setState({ backupFeedback: 'No se pudo generar el archivo de respaldo automático.' });
     }
   };
 
@@ -136,6 +142,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                   <RefreshCw size={15} />
                   <span>Reiniciar Aplicación</span>
                 </button>
+
+                {this.state.backupFeedback && (
+                  <p role="status" className="text-xs font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-center">
+                    {this.state.backupFeedback}
+                  </p>
+                )}
               </div>
 
               {/* Acordeón de Detalles Técnicos */}

@@ -18,6 +18,7 @@ import {
 } from '../../../config';
 import { useLaserViewModel } from '../../../viewmodels/useLaserViewModel';
 import { useProjectStore } from '../../../viewmodels/useProjectStore';
+import { confirmAction } from '../../../viewmodels/useDialogStore';
 import type { RelativeTurnType } from '../../../viewmodels/useSurveyViewModel';
 import type { OpeningSwing } from '../../../models/architecture/Opening';
 import { type DimensionLine, calculateDimensionDistance } from '../../../models/architecture/DimensionLine';
@@ -558,8 +559,13 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
 
           <button
             type="button"
-            onClick={() => {
-              if (window.confirm(`¿Eliminar los ${selectedEntities.length} elementos seleccionados?`)) {
+            onClick={async () => {
+              const ok = await confirmAction({
+                title: `Eliminar ${selectedEntities.length} elementos`,
+                message: 'Se eliminarán todos los elementos seleccionados del relevamiento.',
+                confirmLabel: 'Eliminar'
+              });
+              if (ok) {
                 selectedEntities.forEach((entity) => {
                   if (entity.type === 'wall') deleteWall(entity.id);
                   else if (entity.type === 'opening') deleteOpening(entity.id);

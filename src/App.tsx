@@ -23,7 +23,9 @@ import { usePatternDetectorViewModel } from './viewmodels/usePatternDetectorView
 import { useElectricalViewModel } from './viewmodels/useElectricalViewModel';
 import { useVoiceAssistantViewModel } from './viewmodels/useVoiceAssistantViewModel';
 import { usePwaViewModel } from './viewmodels/usePwaViewModel';
+import { useDialogStore } from './viewmodels/useDialogStore';
 import { VoiceConfirmationToast } from './views/components/nlp/VoiceConfirmationToast';
+import { AppDialogHost } from './views/components/common/AppDialogHost';
 
 // Code-splitting (React.lazy) de modales pesados para reducir el bundle inicial en obra
 const SpaceEditModal = lazy(() =>
@@ -268,6 +270,11 @@ export function App() {
           target.tagName === 'SELECT' ||
           target.isContentEditable)
       ) {
+        return;
+      }
+
+      const dialogActive = Boolean(useDialogStore.getState().activeDialog);
+      if (dialogActive) {
         return;
       }
 
@@ -1274,6 +1281,8 @@ export function App() {
         onConfirm={voiceAssistant.confirmPending}
         onDiscard={voiceAssistant.discardPending}
       />
+
+      <AppDialogHost />
     </div>
   );
 }

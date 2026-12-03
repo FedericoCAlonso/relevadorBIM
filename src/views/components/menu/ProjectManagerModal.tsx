@@ -8,6 +8,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { confirmAction, notifyMessage } from '../../../viewmodels/useDialogStore';
 import {
   FolderKanban,
   Plus,
@@ -85,7 +86,7 @@ export const ProjectManagerModal: React.FC<ProjectManagerModalProps> = ({ isOpen
     if (success) {
       onClose();
     } else {
-      alert('No se pudo abrir el proyecto seleccionado.');
+      notifyMessage('No se pudo abrir el proyecto seleccionado.', 'error');
     }
   };
 
@@ -100,12 +101,18 @@ export const ProjectManagerModal: React.FC<ProjectManagerModalProps> = ({ isOpen
 
   const handleDeleteProject = async (id: string, name: string) => {
     if (id === activeProject.meta.id && projects.length > 1) {
-      alert('Para eliminar esta obra, primero debes abrir o crear otra.');
+      notifyMessage('Para eliminar esta obra, primero debes abrir o crear otra.', 'info');
       return;
     }
-    if (window.confirm(`¿Estás seguro de eliminar permanentemente la obra "${name}" de este dispositivo?`)) {
+    const ok = await confirmAction({
+      title: `Eliminar obra "${name}"`,
+      message: 'Esta acción eliminará permanentemente la obra de este dispositivo.',
+      confirmLabel: 'Eliminar'
+    });
+    if (ok) {
       await deleteProjectFromIndexedDb(id);
       await refreshList();
+      notifyMessage(`Obra "${name}" eliminada.`, 'info');
     }
   };
 
@@ -120,7 +127,9 @@ export const ProjectManagerModal: React.FC<ProjectManagerModalProps> = ({ isOpen
     const granted = await requestPersistentStorage();
     setIsPersisted(granted);
     if (granted) {
-      alert('Almacenamiento persistente otorgado. Tus proyectos están resguardados contra limpieza automática del navegador.');
+      notifyMessage('Almacenamiento persistente otorgado. Tus proyectos están resguardados.', 'success');
+    } else {
+      notifyMessage('El navegador no otorgó almacenamiento persistente automático.', 'info');
     }
   };
 

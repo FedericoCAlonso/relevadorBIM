@@ -11,6 +11,7 @@
 
 import React, { useState } from 'react';
 import { useProjectStore } from '../../../viewmodels/useProjectStore';
+import { confirmAction, notifyMessage } from '../../../viewmodels/useDialogStore';
 import type { Circuit, CircuitType, Panel, PanelType, PhaseConductorColor } from '../../../models/electrical/ElectricalModel';
 import { countPanelBocas } from '../../../models/electrical/electricalBranch';
 import { resolvePanelSymbolId } from '../../../models/electrical/electricalCanvasModel';
@@ -308,19 +309,24 @@ export const CircuitsModal: React.FC<CircuitsModalProps> = ({ isOpen, onClose })
     setEditingPanelId(null);
   };
 
-  const handleDeletePanel = (pId: string) => {
+  const handleDeletePanel = async (pId: string) => {
     if (project.panels.length <= 1) {
-      alert('No se puede eliminar el único tablero del proyecto. Debe existir al menos un tablero principal.');
+      notifyMessage('No se puede eliminar el único tablero del proyecto. Debe existir al menos un tablero principal.', 'error');
       return;
     }
     const toDelete = project.panels.find((p) => p.id === pId);
     const affectedCircuits = project.circuits.filter((c) => c.panelId === pId);
     const msg =
       affectedCircuits.length > 0
-        ? `¿Eliminar "${toDelete?.name || 'este tablero'}"? Sus ${affectedCircuits.length} circuitos se reasignarán automáticamente al tablero principal restante.`
-        : `¿Eliminar "${toDelete?.name || 'este tablero'}"?`;
+        ? `Sus ${affectedCircuits.length} circuitos se reasignarán automáticamente al tablero principal restante.`
+        : 'Esta acción eliminará el tablero del proyecto.';
 
-    if (window.confirm(msg)) {
+    const ok = await confirmAction({
+      title: `Eliminar "${toDelete?.name || 'tablero'}"`,
+      message: msg,
+      confirmLabel: 'Eliminar'
+    });
+    if (ok) {
       deletePanel(pId);
       if (editingPanelId === pId) {
         setEditingPanelId(null);
@@ -1176,14 +1182,14 @@ export const CircuitsModal: React.FC<CircuitsModalProps> = ({ isOpen, onClose })
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      if (
-                                        bocasCount > 0 &&
-                                        !window.confirm(
-                                          `El circuito ${circ.name} tiene ${bocasCount} bocas asignadas. ¿Deseas eliminarlo y dejar las bocas sin circuito?`
-                                        )
-                                      ) {
-                                        return;
+                                    onClick={async () => {
+                                      if (bocasCount > 0) {
+                                        const ok = await confirmAction({
+                                          title: `Eliminar circuito ${circ.name}`,
+                                          message: `Tiene ${bocasCount} bocas asignadas. Si lo eliminas, esas bocas quedarán sin circuito asignado.`,
+                                          confirmLabel: 'Eliminar'
+                                        });
+                                        if (!ok) return;
                                       }
                                       deleteCircuit(circ.id);
                                     }}

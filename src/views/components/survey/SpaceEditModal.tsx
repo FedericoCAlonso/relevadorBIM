@@ -11,6 +11,7 @@
 import React, { useMemo } from 'react';
 import { SpaceOrthogonalDimensionEditor } from '../architecture/SpaceOrthogonalDimensionEditor';
 import { useProjectStore } from '../../../viewmodels/useProjectStore';
+import { confirmAction } from '../../../viewmodels/useDialogStore';
 import {
   ROOM_NAME_SUGGESTIONS,
   STANDARD_CEILING_HEIGHT_PRESETS,
@@ -635,12 +636,13 @@ export const SpaceEditModal: React.FC<SpaceEditModalProps> = ({
         {/* Botón de Eliminar Ambiente */}
         <button
           type="button"
-          onClick={() => {
-            if (
-              window.confirm(
-                `¿Eliminar el ambiente "${space.name}"? Los muros compartidos con ambientes vecinos se preservarán intactos.`
-              )
-            ) {
+          onClick={async () => {
+            const ok = await confirmAction({
+              title: `Eliminar ambiente "${space.name}"`,
+              message: 'Los muros compartidos con ambientes vecinos se preservarán intactos.',
+              confirmLabel: 'Eliminar'
+            });
+            if (ok) {
               deleteSpace(space.id);
               onClose();
             }

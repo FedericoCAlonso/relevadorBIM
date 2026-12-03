@@ -9,6 +9,7 @@
  */
 
 import React from 'react';
+import { confirmAction } from '../../../../viewmodels/useDialogStore';
 import {
   Building2,
   Cloud,
@@ -194,9 +195,14 @@ export const SpacesTabPanel: React.FC<SpacesTabPanelProps> = React.memo(
                     {onDeleteSpace && (
                       <button
                         type="button"
-                        onClick={(e) => {
+                        onClick={async (e) => {
                           e.stopPropagation();
-                          if (window.confirm(`¿Eliminar el ambiente "${space.name}"? Los muros compartidos con otros ambientes se preservarán intactos.`)) {
+                          const ok = await confirmAction({
+                            title: `Eliminar ambiente "${space.name}"`,
+                            message: 'Los muros compartidos con otros ambientes se preservarán intactos.',
+                            confirmLabel: 'Eliminar'
+                          });
+                          if (ok) {
                             onDeleteSpace(space.id);
                           }
                         }}

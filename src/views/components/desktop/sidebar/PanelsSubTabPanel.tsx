@@ -6,6 +6,7 @@ import {
   BREAKER_AMPERAGE_PRESETS
 } from '../../../../config';
 import { useProjectStore } from '../../../../viewmodels/useProjectStore';
+import { confirmAction, notifyMessage } from '../../../../viewmodels/useDialogStore';
 import type { Panel, PanelType } from '../../../../models/electrical/ElectricalModel';
 import { countPanelBocas } from '../../../../models/electrical/electricalBranch';
 import { resolvePanelSymbolId } from '../../../../models/electrical/electricalCanvasModel';
@@ -341,12 +342,17 @@ export const PanelsSubTabPanel: React.FC<PanelsSubTabPanelProps> = memo(({
                   <button
                     type="button"
                     disabled={project.panels.length <= 1}
-                    onClick={() => {
+                    onClick={async () => {
                       if (project.panels.length <= 1) {
-                        alert('No se puede eliminar el único tablero principal del proyecto.');
+                        notifyMessage('No se puede eliminar el único tablero principal del proyecto.', 'error');
                         return;
                       }
-                      if (window.confirm(`¿Eliminar tablero "${p.name}"? Sus circuitos se reasignarán al tablero principal.`)) {
+                      const ok = await confirmAction({
+                        title: `Eliminar tablero "${p.name}"`,
+                        message: 'Sus circuitos se reasignarán automáticamente al tablero principal.',
+                        confirmLabel: 'Eliminar'
+                      });
+                      if (ok) {
                         deletePanel(p.id);
                         if (editingPanelId === p.id) setEditingId(null);
                       }
