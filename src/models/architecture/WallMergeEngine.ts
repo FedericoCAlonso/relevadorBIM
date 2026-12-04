@@ -525,3 +525,187 @@ export function weldAndMergeMovedSpace(params: {
     meta: { ...workingProject.meta, updatedAt: Date.now() }
   };
 }
+
+/**
+ * Re-unifica pares de muros colineales adyacentes que concurren en un vértice
+ * de grado 2 sin ningún muro perpendicular (cicatrices de empalmes en T
+ * abandonados tras mover o separar un ambiente).
+ * Preserva aberturas, bocas, tableros y rutas de alzado migrando sus offsets.
+ */
+export function mergeCollinearDegree2Walls(params: {
+  project: BuildingProject;
+  levelId: string;
+}): BuildingProject {
+  const { levelId } = params;
+  let working = params.project;
+
+  for (let iter = 0; iter < MAX_SPLIT_ITERATIONS; iter++) {
+    const levelWalls = working.walls.filter((w) => w.levelId === levelId);
+    const vMap = new Map(working.vertices.map((v) => [v.id, v]));
+
+    // Contar incidencia de muros por vértice en el nivel
+    const incident = new Map<string, Wall[]>();
+    for (const w of levelWalls) {
+      const a = incident.get(w.startVertexId);
+      if (a) a.push(w);
+      else incident.set(w.startVertexId, [w]);
+
+      const b = incident.get(w.endVertexId);
+      if (b) b.push(w);
+      else incident.set(w.endVertexId, [w]);
+    }
+
+    let mergedOne = false;
+
+    for (const [midVertexId, wallsAtV] of incident.entries()) {
+      if (wallsAtV.length !== 2) continue;
+      const [w1, w2] = wallsAtV;
+      if (w1.id === w2.id) continue;
+
+      // Solo fusionar muros del mismo tipo y espesor equivalente
+      if ((w1.wallType ?? 'standard') !== (w2.wallType ?? 'standard')) continue;
+      if (Math.abs(w1.thickness - w2.thickness) > 0.01) continue;
+      if (Math.abs(w1.height - w2.height) > 0.05) continue;
+
+      const outerAId = w1.startVertexId === midVertexId ? w1.endVertexId : w1.startVertexId;
+      const outerBId = w2.startVertexId === midVertexId ? w2.endVertexId : w2.startVertexId;
+      if (outerAId === outerBId) continue;
+
+      const vMid = vMap.get(midVertexId);
+      const vA = vMap.get(outerAId);
+      const vB = vMap.get(outerBId);
+      if (!vMid || !vA || !vB) continue;
+
+      const d1x = vMid.x - vA.x;
+      const d1y = vMid.y - vA.y;
+      const len1 = Math.hypot(d1x, d1y);
+      const d2x = vB.x - vMid.x;
+      const d2y = vB.y - vMid.y;
+      const len2 = Math.hypot(d2x, d2y);
+      if (len1 < 0.02 || len2 < 0.02) continue;
+
+      // Verificar colinealidad en el mismo sentido (vA -> vMid -> vB)
+      const u1x = d1x / len1;
+      const u1y = d1y / len1;
+      const u2x = d2x / len2;
+      const u2y = d2y / len2;
+      const dot = u1x * u2x + u1y * u2y;
+      const cross = Math.abs(u1x * u2y - u1y * u2x);
+      if (dot < 0.998 || cross > COLLINEAR_CROSS_SIN_TOLERANCE) continue;
+
+      // Construir muro fusionado orientado outerA -> outerB con ID de w1
+      const w1WasReversed = w1.startVertexId === midVertexId;
+      const w2WasReversed = w2.endVertexId === midVertexId;
+
+      const mergedWall: Wall = {
+        ...w1,
+        startVertexId: outerAId,
+        endVertexId: outerBId
+      };
+
+      const mapOffset = (wallId: string, offset: number): { offset: number; flipped: boolean } | null => {
+        if (wallId === w1.id) {
+          return {
+            offset: roundM(w1WasReversed ? Math.max(0, len1 - offset) : offset),
+            flipped: w1WasReversed
+          };
+        }
+        if (wallId === w2.id) {
+          return {
+            offset: roundM(len1 + (w2WasReversed ? Math.max(0, len2 - offset) : offset)),
+            flipped: w2WasReversed
+          };
+        }
+        return null;
+      };
+
+      const nextWalls = working.walls
+        .filter((w) => w.id !== w2.id)
+        .map((w) => (w.id === w1.id ? mergedWall : w));
+
+      const nextOpenings = working.openings.map((op) => {
+        if (op.wallId !== w1.id && op.wallId !== w2.id) return op;
+        const isW1 = op.wallId === w1.id;
+        const rev = isW1 ? w1WasReversed : w2WasReversed;
+        const segLen = isW1 ? len1 : len2;
+        const baseOffset = isW1 ? 0 : len1;
+        const newDist = rev
+          ? roundM(baseOffset + Math.max(0, segLen - op.distanceAlongWall - op.width))
+          : roundM(baseOffset + op.distanceAlongWall);
+        return {
+          ...op,
+          wallId: w1.id,
+          distanceAlongWall: newDist
+        };
+      });
+
+      const migrateMounted = <T extends { wallId?: string | null; wallOffset?: number; side?: 'left' | 'right' | 'interior' | 'exterior' }>(
+        node: T
+      ): T => {
+        if (!node.wallId || (node.wallId !== w1.id && node.wallId !== w2.id)) return node;
+        const mapped = typeof node.wallOffset === 'number' ? mapOffset(node.wallId, node.wallOffset) : null;
+        return {
+          ...node,
+          wallId: w1.id,
+          wallOffset: mapped ? mapped.offset : node.wallOffset,
+          side: mapped?.flipped ? flipSideValue(node.side) : node.side
+        };
+      };
+
+      const nextConduits = working.conduits.map((c) => {
+        if (!c.elevationRoute) return c;
+        if (c.elevationRoute.wallId !== w1.id && c.elevationRoute.wallId !== w2.id) return c;
+        const isW1 = c.elevationRoute.wallId === w1.id;
+        const rev = isW1 ? w1WasReversed : w2WasReversed;
+        const segLen = isW1 ? len1 : len2;
+        const baseOffset = isW1 ? 0 : len1;
+        return {
+          ...c,
+          elevationRoute: {
+            ...c.elevationRoute,
+            wallId: w1.id,
+            points: c.elevationRoute.points.map((pt) => ({
+              ...pt,
+              u: roundM(baseOffset + (rev ? Math.max(0, segLen - pt.u) : pt.u))
+            }))
+          }
+        };
+      });
+
+      const nextSpaces = working.spaces.map((s) => {
+        if (s.levelId !== levelId) return s;
+        const nextBoundary = s.boundaryVertexIds.filter((vid) => vid !== midVertexId);
+        const nextWallIds: string[] = [];
+        for (const wid of s.wallIds) {
+          const resolved = wid === w2.id ? w1.id : wid;
+          if (!nextWallIds.includes(resolved)) nextWallIds.push(resolved);
+        }
+        return { ...s, boundaryVertexIds: nextBoundary, wallIds: nextWallIds };
+      });
+
+      const usedOnOtherLevel = working.walls.some(
+        (w) => w.levelId !== levelId && (w.startVertexId === midVertexId || w.endVertexId === midVertexId)
+      );
+
+      working = {
+        ...working,
+        vertices: usedOnOtherLevel
+          ? working.vertices
+          : working.vertices.filter((v) => v.id !== midVertexId),
+        walls: nextWalls,
+        openings: nextOpenings,
+        electricalElements: working.electricalElements.map(migrateMounted),
+        panels: (working.panels || []).map(migrateMounted),
+        conduits: nextConduits,
+        spaces: nextSpaces
+      };
+
+      mergedOne = true;
+      break;
+    }
+
+    if (!mergedOne) break;
+  }
+
+  return working;
+}

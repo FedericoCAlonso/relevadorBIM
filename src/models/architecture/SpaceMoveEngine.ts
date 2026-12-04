@@ -16,8 +16,8 @@ import type { BuildingProject } from './BuildingProject';
 import type { Vector2D, Wall, WallVertex } from './Wall';
 import type { Space } from './Space';
 import { isPointInPolygon, resolveSpacePolygon } from './Space';
-import { isWallSharedWithOtherSpaces } from './SpaceDeleteEngine';
-import { weldAndMergeMovedSpace } from './WallMergeEngine';
+import { weldAndMergeMovedSpace, mergeCollinearDegree2Walls } from './WallMergeEngine';
+import { splitWallAtDistance } from './WallSplitEngine';
 
 export type SpaceAnchorPreset = 'sw' | 'nw' | 'se' | 'ne' | 'center';
 
@@ -37,6 +37,9 @@ export const SPACE_ANCHOR_OPTIONS: readonly SpaceAnchorOption[] = [
 
 const EDGE_COLLINEAR_PERP_TOLERANCE_M = 0.08;
 const EDGE_CONTAINMENT_MARGIN_M = 0.08;
+const ENDPOINT_EXACT_TOLERANCE_M = 0.04;
+const SEGMENT_OVERLAP_MIN_M = 0.05;
+const MAX_PRE_SPLIT_ITERATIONS = 64;
 
 let idSeq = 0;
 function generateId(prefix: string): string {
@@ -55,6 +58,167 @@ interface WallSegmentCoverage {
   wallLen: number;
 }
 
+function canonicalSpaceVertexKey(space: Space): string | null {
+  if (!space.boundaryVertexIds || space.boundaryVertexIds.length < 3) return null;
+  return [...new Set(space.boundaryVertexIds)].sort().join('|');
+}
+
+/**
+ * Determina geométrica y topológicamente si una arista (ptA <-> ptB) está
+ * compartida con el perímetro real de algún otro ambiente del mismo nivel.
+ * Evita falsos positivos de `other.wallIds` cuando un muro continuo compartido
+ * acaba de ser particionado.
+ */
+function isSegmentSharedWithOtherSpaces(params: {
+  wall: Wall;
+  ptA: Vector2D;
+  ptB: Vector2D;
+  vAId: string;
+  vBId: string;
+  otherSpaces: Space[];
+  verticesMap: Map<string, WallVertex>;
+}): boolean {
+  const { wall, ptA, ptB, vAId, vBId, otherSpaces, verticesMap } = params;
+  const dx = ptB.x - ptA.x;
+  const dy = ptB.y - ptA.y;
+  const len = Math.hypot(dx, dy);
+  if (len < SEGMENT_OVERLAP_MIN_M) return false;
+  const ux = dx / len;
+  const uy = dy / len;
+
+  for (const other of otherSpaces) {
+    if (other.levelId !== wall.levelId) continue;
+    const vIds = other.boundaryVertexIds;
+    if (!vIds || vIds.length < 2) {
+      if (other.wallIds.includes(wall.id)) return true;
+      continue;
+    }
+
+    const n = vIds.length;
+    for (let i = 0; i < n; i++) {
+      const oAId = vIds[i];
+      const oBId = vIds[(i + 1) % n];
+      if (
+        (oAId === vAId && oBId === vBId) ||
+        (oAId === vBId && oBId === vAId) ||
+        (oAId === wall.startVertexId && oBId === wall.endVertexId) ||
+        (oAId === wall.endVertexId && oBId === wall.startVertexId)
+      ) {
+        return true;
+      }
+
+      const q1 = verticesMap.get(oAId);
+      const q2 = verticesMap.get(oBId);
+      if (!q1 || !q2) continue;
+
+      const perp1 = Math.abs((q1.x - ptA.x) * -uy + (q1.y - ptA.y) * ux);
+      const perp2 = Math.abs((q2.x - ptA.x) * -uy + (q2.y - ptA.y) * ux);
+      if (perp1 > EDGE_COLLINEAR_PERP_TOLERANCE_M || perp2 > EDGE_COLLINEAR_PERP_TOLERANCE_M) {
+        continue;
+      }
+
+      const t1 = (q1.x - ptA.x) * ux + (q1.y - ptA.y) * uy;
+      const t2 = (q2.x - ptA.x) * ux + (q2.y - ptA.y) * uy;
+      const overlapStart = Math.max(0, Math.min(t1, t2));
+      const overlapEnd = Math.min(len, Math.max(t1, t2));
+      if (overlapEnd - overlapStart > SEGMENT_OVERLAP_MIN_M) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Particiona previamente cualquier muro continuo del nivel que cubra como
+ * supersegmento una arista del espacio a mover (p. ej. tras superposición o
+ * empalmes en T sin dividir). Así los tramos exclusivos pasan a ser muros
+ * exactos que se trasladan con el ambiente en lugar de quedar atrás clonados.
+ */
+function preSplitCoveringWallsForSpace(
+  spaceId: string,
+  project: BuildingProject
+): BuildingProject {
+  const space = project.spaces.find((s) => s.id === spaceId);
+  if (!space || !Array.isArray(space.boundaryVertexIds) || space.boundaryVertexIds.length < 3) {
+    return project;
+  }
+
+  const bVerts = space.boundaryVertexIds;
+  let working = project;
+
+  for (let iter = 0; iter < MAX_PRE_SPLIT_ITERATIONS; iter++) {
+    const verticesMap = new Map(working.vertices.map((v) => [v.id, v]));
+    let didSplit = false;
+
+    for (let i = 0; i < bVerts.length; i++) {
+      const vAId = bVerts[i];
+      const vBId = bVerts[(i + 1) % bVerts.length];
+      if (vAId === vBId) continue;
+
+      const ptA = verticesMap.get(vAId);
+      const ptB = verticesMap.get(vBId);
+      if (!ptA || !ptB) continue;
+      if (Math.hypot(ptB.x - ptA.x, ptB.y - ptA.y) < SEGMENT_OVERLAP_MIN_M) continue;
+
+      for (const w of working.walls) {
+        if (w.levelId !== space.levelId) continue;
+        const pStart = verticesMap.get(w.startVertexId);
+        const pEnd = verticesMap.get(w.endVertexId);
+        if (!pStart || !pEnd) continue;
+
+        const wallLen = Math.hypot(pEnd.x - pStart.x, pEnd.y - pStart.y);
+        if (wallLen <= 0.10) continue;
+
+        const ux = (pEnd.x - pStart.x) / wallLen;
+        const uy = (pEnd.y - pStart.y) / wallLen;
+
+        const tA = (ptA.x - pStart.x) * ux + (ptA.y - pStart.y) * uy;
+        const perpA = Math.abs((ptA.x - pStart.x) * -uy + (ptA.y - pStart.y) * ux);
+        const tB = (ptB.x - pStart.x) * ux + (ptB.y - pStart.y) * uy;
+        const perpB = Math.abs((ptB.x - pStart.x) * -uy + (ptB.y - pStart.y) * ux);
+
+        if (
+          perpA > EDGE_COLLINEAR_PERP_TOLERANCE_M ||
+          perpB > EDGE_COLLINEAR_PERP_TOLERANCE_M ||
+          Math.min(tA, tB) < -EDGE_CONTAINMENT_MARGIN_M ||
+          Math.max(tA, tB) > wallLen + EDGE_CONTAINMENT_MARGIN_M
+        ) {
+          continue;
+        }
+
+        const segMin = Math.max(0, Math.min(wallLen, Math.min(tA, tB)));
+        const segMax = Math.max(0, Math.min(wallLen, Math.max(tA, tB)));
+        const needsMinSplit = segMin > ENDPOINT_EXACT_TOLERANCE_M;
+        const needsMaxSplit = segMax < wallLen - ENDPOINT_EXACT_TOLERANCE_M;
+
+        if (!needsMinSplit && !needsMaxSplit) continue;
+
+        const splitDist = needsMinSplit ? segMin : segMax;
+        const splitRes = splitWallAtDistance({
+          hostWallId: w.id,
+          distanceM: splitDist,
+          fromVertexId: w.startVertexId,
+          project: working
+        });
+
+        if (splitRes) {
+          working = splitRes.project;
+          didSplit = true;
+          break;
+        }
+      }
+
+      if (didSplit) break;
+    }
+
+    if (!didSplit) break;
+  }
+
+  return working;
+}
+
 /**
  * Encuentra el muro del mismo nivel que coincide exactamente o cubre como
  * supersegmento colineal la arista dirigida (vA -> vB) de un ambiente.
@@ -67,13 +231,32 @@ function findCoveringWallForEdge(
   verticesMap: Map<string, WallVertex>,
   preferredWallIds: ReadonlySet<string>
 ): { primary: WallSegmentCoverage | null; exactDuplicates: Wall[] } {
+  const ptA = verticesMap.get(vAId);
+  const ptB = verticesMap.get(vBId);
   const exactMatches: Wall[] = [];
+
   for (const w of walls) {
     if (w.levelId !== levelId) continue;
-    if (
+    const exactById =
       (w.startVertexId === vAId && w.endVertexId === vBId) ||
-      (w.startVertexId === vBId && w.endVertexId === vAId)
-    ) {
+      (w.startVertexId === vBId && w.endVertexId === vAId);
+
+    let exactByGeom = false;
+    if (!exactById && ptA && ptB) {
+      const pStart = verticesMap.get(w.startVertexId);
+      const pEnd = verticesMap.get(w.endVertexId);
+      if (pStart && pEnd) {
+        const sameGeom =
+          Math.hypot(pStart.x - ptA.x, pStart.y - ptA.y) <= ENDPOINT_EXACT_TOLERANCE_M &&
+          Math.hypot(pEnd.x - ptB.x, pEnd.y - ptB.y) <= ENDPOINT_EXACT_TOLERANCE_M;
+        const revGeom =
+          Math.hypot(pStart.x - ptB.x, pStart.y - ptB.y) <= ENDPOINT_EXACT_TOLERANCE_M &&
+          Math.hypot(pEnd.x - ptA.x, pEnd.y - ptA.y) <= ENDPOINT_EXACT_TOLERANCE_M;
+        exactByGeom = sameGeom || revGeom;
+      }
+    }
+
+    if (exactById || exactByGeom) {
       exactMatches.push(w);
     }
   }
@@ -89,7 +272,10 @@ function findCoveringWallForEdge(
     const pStart = verticesMap.get(primaryWall.startVertexId);
     const pEnd = verticesMap.get(primaryWall.endVertexId);
     const len = pStart && pEnd ? Math.hypot(pEnd.x - pStart.x, pEnd.y - pStart.y) : 0;
-    const sameDir = primaryWall.startVertexId === vAId;
+    const sameDir =
+      primaryWall.startVertexId === vAId ||
+      (Boolean(pStart && ptA) &&
+        Math.hypot(pStart!.x - ptA!.x, pStart!.y - ptA!.y) <= ENDPOINT_EXACT_TOLERANCE_M);
     return {
       primary: {
         wall: primaryWall,
@@ -102,8 +288,6 @@ function findCoveringWallForEdge(
     };
   }
 
-  const ptA = verticesMap.get(vAId);
-  const ptB = verticesMap.get(vBId);
   if (!ptA || !ptB) return { primary: null, exactDuplicates: [] };
 
   let bestCover: WallSegmentCoverage | null = null;
@@ -222,18 +406,37 @@ function detachSpaceBoundaryInternal(
   project: BuildingProject
 ): DetachInternalResult {
   const emptyResult: DetachInternalResult = { project, clonedWallMappings: new Map() };
-  const space = project.spaces.find((s) => s.id === spaceId);
-  if (!space) return emptyResult;
+  if (!project.spaces.some((s) => s.id === spaceId)) return emptyResult;
 
-  const otherSpaces = project.spaces.filter((s) => s.id !== spaceId);
-  const verticesMap = new Map(project.vertices.map((v) => [v.id, v]));
+  // 0. Particionar previamente muros continuos que cubran aristas del espacio
+  // para poder separar y trasladar tramos exclusivos sin dejar copias ni muros colgando
+  const workingProject = preSplitCoveringWallsForSpace(spaceId, project);
+  const space = workingProject.spaces.find((s) => s.id === spaceId);
+  if (!space) return { project: workingProject, clonedWallMappings: new Map() };
+
+  const targetPolyKey = canonicalSpaceVertexKey(space);
+  const duplicateSpaceIds = new Set<string>();
+  const otherSpaces = workingProject.spaces.filter((s) => {
+    if (s.id === spaceId) return false;
+    if (
+      targetPolyKey &&
+      s.levelId === space.levelId &&
+      canonicalSpaceVertexKey(s) === targetPolyKey
+    ) {
+      duplicateSpaceIds.add(s.id);
+      return false;
+    }
+    return true;
+  });
+
+  const verticesMap = new Map(workingProject.vertices.map((v) => [v.id, v]));
   const preferredWallIds = new Set(space.wallIds);
 
   // Recorrer estrictamente las aristas del polígono perimetral del ambiente
   // (evita clonar tramos largos de muros continuos en empalmes en T o duplicados)
   const bVerts = space.boundaryVertexIds.filter((id) => verticesMap.has(id));
   if (bVerts.length < 3) {
-    return emptyResult;
+    return { project: workingProject, clonedWallMappings: new Map() };
   }
 
   interface EdgePlan {
@@ -246,37 +449,61 @@ function detachSpaceBoundaryInternal(
   const edgePlans: EdgePlan[] = [];
   const exclusiveExactWallIds = new Set<string>();
   const duplicateExclusiveWallIdsToDrop = new Set<string>();
-  let needsCloneOrRebuild = false;
+  let needsCloneOrRebuild = duplicateSpaceIds.size > 0 || workingProject !== project;
 
   for (let i = 0; i < bVerts.length; i++) {
     const vAId = bVerts[i];
     const vBId = bVerts[(i + 1) % bVerts.length];
     if (vAId === vBId) continue;
 
+    const ptA = verticesMap.get(vAId);
+    const ptB = verticesMap.get(vBId);
+    if (!ptA || !ptB) continue;
+
     const { primary, exactDuplicates } = findCoveringWallForEdge(
       vAId,
       vBId,
       space.levelId,
-      project.walls,
+      workingProject.walls,
       verticesMap,
       preferredWallIds
     );
 
+    const sharedWithNeighbor = primary
+      ? isSegmentSharedWithOtherSpaces({
+          wall: primary.wall,
+          ptA,
+          ptB,
+          vAId,
+          vBId,
+          otherSpaces,
+          verticesMap
+        })
+      : false;
+
     // Descartar muros duplicados apilados exclusivamente sobre esta arista del ambiente
     for (const dup of exactDuplicates) {
-      if (!isWallSharedWithOtherSpaces(dup, otherSpaces)) {
+      if (!sharedWithNeighbor) {
         duplicateExclusiveWallIdsToDrop.add(dup.id);
         needsCloneOrRebuild = true;
       }
     }
 
     if (primary) {
-      const sharedWithNeighbor = isWallSharedWithOtherSpaces(primary.wall, otherSpaces);
       const isExclusiveExact =
         primary.isExact && !sharedWithNeighbor && !exclusiveExactWallIds.has(primary.wall.id);
 
       if (isExclusiveExact) {
         exclusiveExactWallIds.add(primary.wall.id);
+        // Si el muro exacto usa vértices distintos (mismas coords) a los del polígono, reasignarlos limpiamente
+        if (
+          !(
+            (primary.wall.startVertexId === vAId && primary.wall.endVertexId === vBId) ||
+            (primary.wall.startVertexId === vBId && primary.wall.endVertexId === vAId)
+          )
+        ) {
+          needsCloneOrRebuild = true;
+        }
       } else {
         needsCloneOrRebuild = true;
       }
@@ -289,7 +516,7 @@ function detachSpaceBoundaryInternal(
   }
 
   // Determinar vértices compartidos con otros espacios o con cualquier muro que permanecerá estático
-  const remainingExternalWalls = project.walls.filter(
+  const remainingExternalWalls = workingProject.walls.filter(
     (w) => !exclusiveExactWallIds.has(w.id) && !duplicateExclusiveWallIdsToDrop.has(w.id)
   );
   const sharedVertexIds = new Set<string>();
@@ -304,12 +531,12 @@ function detachSpaceBoundaryInternal(
 
   // Fast-path: espacio completamente independiente sin duplicados ni subsegmentos
   if (!needsCloneOrRebuild && sharedVertexIds.size === 0) {
-    return emptyResult;
+    return { project: workingProject, clonedWallMappings: new Map() };
   }
 
   // Clonar vértices compartidos
   const vertexCloneMap = new Map<string, string>();
-  const newVertices = [...project.vertices];
+  const newVertices = [...workingProject.vertices];
 
   for (const vId of sharedVertexIds) {
     const origV = verticesMap.get(vId);
@@ -322,8 +549,8 @@ function detachSpaceBoundaryInternal(
 
   const mapVertex = (vId: string): string => vertexCloneMap.get(vId) ?? vId;
 
-  const newWalls = project.walls.filter((w) => !duplicateExclusiveWallIdsToDrop.has(w.id));
-  const newOpenings = project.openings.filter((op) => !duplicateExclusiveWallIdsToDrop.has(op.wallId));
+  const newWalls = workingProject.walls.filter((w) => !duplicateExclusiveWallIdsToDrop.has(w.id));
+  const newOpenings = workingProject.openings.filter((op) => !duplicateExclusiveWallIdsToDrop.has(op.wallId));
   const updatedSpaceWallIds: string[] = [];
   const clonedWallMappings = new Map<string, ClonedWallMapping>();
 
@@ -333,26 +560,28 @@ function detachSpaceBoundaryInternal(
 
     if (plan.cover && plan.isExclusiveExact) {
       const w = plan.cover.wall;
-      const mappedStart = mapVertex(w.startVertexId);
-      const mappedEnd = mapVertex(w.endVertexId);
-      if (mappedStart !== w.startVertexId || mappedEnd !== w.endVertexId) {
+      const sameDir = plan.cover.tA <= plan.cover.tB;
+      const nextStartId = sameDir ? mappedA : mappedB;
+      const nextEndId = sameDir ? mappedB : mappedA;
+      if (nextStartId !== w.startVertexId || nextEndId !== w.endVertexId) {
         const idx = newWalls.findIndex((item) => item.id === w.id);
         if (idx !== -1) {
-          newWalls[idx] = { ...w, startVertexId: mappedStart, endVertexId: mappedEnd };
+          newWalls[idx] = { ...w, startVertexId: nextStartId, endVertexId: nextEndId };
         }
       }
       updatedSpaceWallIds.push(w.id);
       continue;
     }
 
-    // Muro compartido o subsegmento de un muro continuo más largo: crear un muro desacoplado
-    // de longitud EXACTA igual a la arista (mappedA -> mappedB), sin tramos sobrantes
+    // Muro compartido con un vecino: el original (junto con sus aberturas) permanece
+    // en el ambiente vecino y se crea un muro limpio desacoplado de longitud EXACTA
+    // igual a la arista (mappedA -> mappedB), sin clonar puertas/ventanas compartidas
     const sourceWall = plan.cover?.wall;
     const clonedWallId = generateId('w-detach');
 
     if (sourceWall && plan.cover) {
-      const isExactSameDir = plan.cover.isExact && sourceWall.startVertexId === plan.vAId;
-      const isExactReverseDir = plan.cover.isExact && sourceWall.startVertexId === plan.vBId;
+      const isExactSameDir = plan.cover.isExact && plan.cover.tA <= plan.cover.tB;
+      const isExactReverseDir = plan.cover.isExact && plan.cover.tA > plan.cover.tB;
 
       const startId = isExactReverseDir ? mappedB : mappedA;
       const endId = isExactReverseDir ? mappedA : mappedB;
@@ -376,32 +605,6 @@ function detachSpaceBoundaryInternal(
         tEnd: segMax,
         reversed: !isExactSameDir && !isExactReverseDir ? reversed : false
       });
-
-      // Clonar únicamente aberturas que caen dentro de la arista desacoplada
-      const openingsOnWall = project.openings.filter((op) => op.wallId === sourceWall.id);
-      for (const op of openingsOnWall) {
-        if (plan.cover.isExact) {
-          newOpenings.push({
-            ...op,
-            id: generateId('op-detach'),
-            wallId: clonedWallId
-          });
-        } else {
-          const opMid = op.distanceAlongWall + op.width / 2;
-          if (opMid >= segMin - 0.02 && opMid <= segMax + 0.02) {
-            const segLen = Math.max(0.05, segMax - segMin);
-            const relDist = reversed
-              ? Math.max(0, segLen - (op.distanceAlongWall - segMin) - op.width)
-              : Math.max(0, op.distanceAlongWall - segMin);
-            newOpenings.push({
-              ...op,
-              id: generateId('op-detach'),
-              wallId: clonedWallId,
-              distanceAlongWall: roundM(relDist)
-            });
-          }
-        }
-      }
     } else {
       // Fallback defensivo: arista sin muro cubriente previo
       const fallbackWall: Wall = {
@@ -419,23 +622,40 @@ function detachSpaceBoundaryInternal(
 
   const updatedBoundaryVertexIds = bVerts.map(mapVertex);
 
-  const updatedSpaces: Space[] = project.spaces.map((s) => {
-    if (s.id !== spaceId) return s;
-    return {
-      ...s,
-      wallIds: updatedSpaceWallIds,
-      boundaryVertexIds: updatedBoundaryVertexIds
-    };
-  });
+  const updatedSpaces: Space[] = workingProject.spaces
+    .filter((s) => !duplicateSpaceIds.has(s.id))
+    .map((s) => {
+      if (s.id !== spaceId) return s;
+      return {
+        ...s,
+        wallIds: updatedSpaceWallIds,
+        boundaryVertexIds: updatedBoundaryVertexIds
+      };
+    });
+
+  const originalVertexIds = new Set(project.vertices.map((v) => v.id));
+  const referencedVertexIds = new Set<string>();
+  for (const w of newWalls) {
+    referencedVertexIds.add(w.startVertexId);
+    referencedVertexIds.add(w.endVertexId);
+  }
+  for (const s of updatedSpaces) {
+    for (const vid of s.boundaryVertexIds) {
+      referencedVertexIds.add(vid);
+    }
+  }
+  const cleanedVertices = newVertices.filter(
+    (v) => originalVertexIds.has(v.id) || referencedVertexIds.has(v.id)
+  );
 
   return {
     project: {
-      ...project,
-      vertices: newVertices,
+      ...workingProject,
+      vertices: cleanedVertices,
       walls: newWalls,
       openings: newOpenings,
       spaces: updatedSpaces,
-      meta: { ...project.meta, updatedAt: Date.now() }
+      meta: { ...workingProject.meta, updatedAt: Date.now() }
     },
     clonedWallMappings
   };
@@ -611,9 +831,15 @@ export function translateSpace(params: {
 
   // 8. Fusión topológica automática en destino: soldar vértices, partir empalmes en T
   // y fusionar muros colineales superpuestos en un único muro compartido sin paredes extra
-  return weldAndMergeMovedSpace({
+  const weldedProject = weldAndMergeMovedSpace({
     project: translatedProject,
     movedWallIds: movedWallIdsSet,
+    levelId: targetSpace.levelId
+  });
+
+  // 9. Limpiar cicatrices de empalmes en T abandonados (re-unificar muros colineales de grado 2)
+  return mergeCollinearDegree2Walls({
+    project: weldedProject,
     levelId: targetSpace.levelId
   });
 }

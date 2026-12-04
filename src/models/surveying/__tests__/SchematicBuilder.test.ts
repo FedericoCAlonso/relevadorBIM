@@ -3,6 +3,7 @@ import { createEmptyProject } from '../../architecture/BuildingProject';
 import { createDefaultLevel } from '../../architecture/Level';
 import {
   solveSchematicLayout,
+  pickBestAttachSideForNewRoom,
   materializeSchematicIntoProject,
   type SchematicRoomDraft
 } from '../SchematicBuilder';
@@ -264,5 +265,69 @@ describe('SchematicBuilder — Planilla Generadora de Esquemas', () => {
 
     useProjectStore.getState().undo();
     expect(useProjectStore.getState().project.spaces).toHaveLength(0);
+  });
+
+  it('detecta superposiciones en solveSchematicLayout y elige automáticamente un lado libre con pickBestAttachSideForNewRoom', () => {
+    const drafts: SchematicRoomDraft[] = [
+      {
+        id: 'r1',
+        name: 'Living',
+        category: 'living',
+        widthM: 4.0,
+        lengthM: 4.0,
+        wallThicknessM: 0.15,
+        parentRoomId: null,
+        attachSide: 'east',
+        alignment: 'start',
+        offsetM: 0
+      },
+      {
+        id: 'r2',
+        name: 'Cocina',
+        category: 'cocina',
+        widthM: 3.0,
+        lengthM: 3.0,
+        wallThicknessM: 0.15,
+        parentRoomId: 'r1',
+        attachSide: 'east',
+        alignment: 'start',
+        offsetM: 0
+      }
+    ];
+
+    // Sin superposición inicialmente
+    const cleanLayout = solveSchematicLayout(drafts);
+    expect(cleanLayout.overlaps).toHaveLength(0);
+
+    // Como el lado 'east' de Living ya está ocupado por Cocina, auto-side debe elegir 'south'
+    const autoSide = pickBestAttachSideForNewRoom({
+      drafts,
+      parentRoomId: 'r1',
+      widthM: 2.0,
+      lengthM: 2.0,
+      wallThicknessM: 0.15
+    });
+    expect(autoSide).toBe('south');
+
+    // Si el usuario fuerza manualmente 'east' (para un recorte en L intencional), overlaps lo informa sin bloquear
+    const overlappedLayout = solveSchematicLayout([
+      ...drafts,
+      {
+        id: 'r3',
+        name: 'Baño',
+        category: 'bano',
+        widthM: 2.0,
+        lengthM: 2.0,
+        wallThicknessM: 0.15,
+        parentRoomId: 'r1',
+        attachSide: 'east',
+        alignment: 'start',
+        offsetM: 0
+      }
+    ]);
+    expect(overlappedLayout.overlaps).toHaveLength(1);
+    expect(overlappedLayout.overlaps[0].roomAName).toBe('Cocina');
+    expect(overlappedLayout.overlaps[0].roomBName).toBe('Baño');
+    expect(overlappedLayout.overlaps[0].overlapAreaM2).toBeGreaterThan(4.0);
   });
 });

@@ -39,6 +39,8 @@ export const SchematicBuilderModal: React.FC<SchematicBuilderModalProps> = ({
     selectedDraft,
     setSelectedDraftId,
     solvedLayout,
+    overlappingRoomIds,
+    overlapSummaryText,
     generatePresumedConduits,
     setGeneratePresumedConduits,
     includeQuickOutlets,
@@ -136,6 +138,7 @@ export const SchematicBuilderModal: React.FC<SchematicBuilderModalProps> = ({
             >
               {rooms.map((room) => {
                 const isSelected = room.draftId === selectedDraft?.id;
+                const isOverlapping = overlappingRoomIds.has(room.draftId);
                 const outletsTotal = room.quickOutlets.reduce((acc, q) => acc + q.count, 0);
                 const fontSize = Math.max(0.22, Math.min(0.42, Math.min(room.axisWidthM, room.axisLengthM) * 0.14));
                 return (
@@ -150,11 +153,16 @@ export const SchematicBuilderModal: React.FC<SchematicBuilderModalProps> = ({
                       width={room.axisWidthM}
                       height={room.axisLengthM}
                       className={
-                        isSelected
-                          ? 'fill-blue-100/90 stroke-blue-600'
-                          : 'fill-slate-100/90 stroke-slate-600 hover:fill-blue-50/70'
+                        isOverlapping
+                          ? isSelected
+                            ? 'fill-amber-100/80 stroke-amber-600'
+                            : 'fill-amber-50/70 stroke-amber-500 hover:fill-amber-100/70'
+                          : isSelected
+                            ? 'fill-blue-100/90 stroke-blue-600'
+                            : 'fill-slate-100/90 stroke-slate-600 hover:fill-blue-50/70'
                       }
                       strokeWidth={isSelected ? 0.14 : 0.08}
+                      strokeDasharray={isOverlapping ? '0.2 0.12' : undefined}
                     />
                     <text
                       x={room.x + room.axisWidthM / 2}
@@ -188,6 +196,11 @@ export const SchematicBuilderModal: React.FC<SchematicBuilderModalProps> = ({
                 );
               })}
             </svg>
+            {overlapSummaryText && (
+              <div className="mt-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-medium">
+                {overlapSummaryText}
+              </div>
+            )}
           </div>
 
           {/* 2. Botonera Rápida para Agregar Ambientes */}

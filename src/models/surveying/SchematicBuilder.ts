@@ -88,11 +88,20 @@ export interface SolvedSchematicRoom {
   quickOutlets: SchematicQuickOutletItem[];
 }
 
+export interface SchematicOverlapPair {
+  roomAId: string;
+  roomBId: string;
+  roomAName: string;
+  roomBName: string;
+  overlapAreaM2: number;
+}
+
 export interface SolvedSchematicLayout {
   rooms: SolvedSchematicRoom[];
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
   totalInnerAreaM2: number;
   totalQuickOutletsCount: number;
+  overlaps: SchematicOverlapPair[];
 }
 
 export interface MaterializeSchematicParams {
@@ -154,7 +163,8 @@ export function solveSchematicLayout(
       rooms: [],
       bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
       totalInnerAreaM2: 0,
-      totalQuickOutletsCount: 0
+      totalQuickOutletsCount: 0,
+      overlaps: []
     };
   }
 
@@ -338,6 +348,28 @@ export function solveSchematicLayout(
     }
   }
 
+  const overlaps: SchematicOverlapPair[] = [];
+  for (let i = 0; i < rooms.length; i++) {
+    const a = rooms[i];
+    for (let j = i + 1; j < rooms.length; j++) {
+      const b = rooms[j];
+      const ox = Math.min(a.x + a.axisWidthM, b.x + b.axisWidthM) - Math.max(a.x, b.x);
+      const oy = Math.min(a.y + a.axisLengthM, b.y + b.axisLengthM) - Math.max(a.y, b.y);
+      if (ox > 0.05 && oy > 0.05) {
+        const area = Number((ox * oy).toFixed(2));
+        if (area > 0.05) {
+          overlaps.push({
+            roomAId: a.draftId,
+            roomBId: b.draftId,
+            roomAName: a.name,
+            roomBName: b.name,
+            overlapAreaM2: area
+          });
+        }
+      }
+    }
+  }
+
   return {
     rooms,
     bounds: {
@@ -347,8 +379,74 @@ export function solveSchematicLayout(
       maxY: Number.isFinite(maxY) ? roundM(maxY) : 0
     },
     totalInnerAreaM2: Number(totalInnerAreaM2.toFixed(2)),
-    totalQuickOutletsCount
+    totalQuickOutletsCount,
+    overlaps
   };
+}
+
+const PREFERRED_AUTO_ATTACH_SIDES: readonly SchematicAttachSide[] = [
+  'east',
+  'south',
+  'west',
+  'north'
+];
+
+/**
+ * Selecciona automáticamente el primer lado cardinal libre (sin superposición
+ * con ambientes ya cargados) para apoyar un nuevo ambiente sobre `parentRoomId`.
+ * Si todos los lados se superponen, devuelve el de menor área de solape.
+ */
+export function pickBestAttachSideForNewRoom(params: {
+  drafts: ReadonlyArray<SchematicRoomDraft>;
+  parentRoomId: string;
+  widthM: number;
+  lengthM: number;
+  wallThicknessM?: number;
+  alignment?: SchematicAlignment;
+  offsetM?: number;
+}): SchematicAttachSide {
+  const {
+    drafts,
+    parentRoomId,
+    widthM,
+    lengthM,
+    wallThicknessM,
+    alignment = 'start',
+    offsetM = 0
+  } = params;
+
+  const probeId = '__probe-side__';
+  let bestSide: SchematicAttachSide = PREFERRED_AUTO_ATTACH_SIDES[0];
+  let minOverlapArea = Infinity;
+
+  for (const side of PREFERRED_AUTO_ATTACH_SIDES) {
+    const probeDraft: SchematicRoomDraft = {
+      id: probeId,
+      name: probeId,
+      category: 'living',
+      widthM,
+      lengthM,
+      wallThicknessM,
+      parentRoomId,
+      attachSide: side,
+      alignment,
+      offsetM
+    };
+    const solved = solveSchematicLayout([...drafts, probeDraft]);
+    const probeOverlaps = solved.overlaps.filter(
+      (o) => o.roomAId === probeId || o.roomBId === probeId
+    );
+    if (probeOverlaps.length === 0) {
+      return side;
+    }
+    const totalArea = probeOverlaps.reduce((acc, o) => acc + o.overlapAreaM2, 0);
+    if (totalArea < minOverlapArea) {
+      minOverlapArea = totalArea;
+      bestSide = side;
+    }
+  }
+
+  return bestSide;
 }
 
 interface RawOrthoSegment {
