@@ -31,6 +31,7 @@ import type { OpeningTypeDefinition } from '../../models/architecture/openingPre
 import type { UnderlaySheet } from '../../models/underlay/UnderlaySheet';
 import type { DimensionLine } from '../../models/architecture/DimensionLine';
 import type { StructuralColumn, StructuralBeam } from '../../models/architecture/StructuralElement';
+import type { VerticalPortal } from '../../models/architecture/VerticalPortal';
 import type { ElectricalBranch, BranchUpdatePayload } from '../../models/electrical/electricalBranch';
 
 let idCounter = 0;
@@ -50,7 +51,8 @@ export interface SelectedEntity {
     | 'dimension'
     | 'panel'
     | 'column'
-    | 'beam';
+    | 'beam'
+    | 'vertical_portal';
   id: string;
 }
 
@@ -214,6 +216,14 @@ export interface ArchitectureSlice {
   addBeam: (beam: Omit<StructuralBeam, 'id'>) => string;
   updateBeam: (beamId: string, updates: Partial<StructuralBeam>) => void;
   deleteBeam: (beamId: string) => void;
+
+  addVerticalPortal: (portal: Omit<VerticalPortal, 'id'>) => string;
+  updateVerticalPortal: (
+    portalId: string,
+    updates: Partial<VerticalPortal>,
+    options?: { skipHistory?: boolean }
+  ) => void;
+  deleteVerticalPortal: (portalId: string) => void;
 
   updateSpace: (spaceId: string, updates: Partial<Space>) => void;
   resizeSpaceOrthogonal: (params: {

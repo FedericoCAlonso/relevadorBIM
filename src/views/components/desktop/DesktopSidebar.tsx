@@ -15,6 +15,8 @@ import type { WallJustification } from '../../../models/architecture/Wall';
 import type { SpaceAnchorPreset } from '../../../models/architecture/SpaceMoveEngine';
 import { WallSurveyPanel } from './sidebar/WallSurveyPanel';
 import { StructuralInspectorPanel } from './sidebar/StructuralInspectorPanel';
+import { VerticalPortalInspectorPanel } from '../architecture/VerticalPortalInspectorPanel';
+import { createDefaultVerticalPortal, type VerticalPortalType } from '../../../models/architecture/VerticalPortal';
 import { OpeningInspectorPanel } from './sidebar/OpeningInspectorPanel';
 import { WallInspectorPanel } from './sidebar/WallInspectorPanel';
 import { BulkWallEditPanel } from '../architecture/BulkWallEditPanel';
@@ -105,6 +107,9 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
     addBeam,
     updateBeam,
     deleteBeam,
+    addVerticalPortal,
+    updateVerticalPortal,
+    deleteVerticalPortal,
     setSelectedEntity
   } = useProjectStore();
 
@@ -122,7 +127,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       selectedEntity?.type === 'wall' ||
       selectedEntity?.type === 'opening' ||
       selectedEntity?.type === 'column' ||
-      selectedEntity?.type === 'beam'
+      selectedEntity?.type === 'beam' ||
+      selectedEntity?.type === 'vertical_portal'
     ) {
       setActiveTab('survey');
     } else if (selectedEntity?.type === 'electrical_element' || selectedEntity?.type === 'conduit') {
@@ -156,6 +162,9 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
     : null;
   const selectedBeam = selectedEntity?.type === 'beam'
     ? (project.beams || []).find((b) => b.id === selectedEntity.id) ?? null
+    : null;
+  const selectedVerticalPortal = selectedEntity?.type === 'vertical_portal'
+    ? (project.verticalPortals || []).find((p) => p.id === selectedEntity.id) ?? null
     : null;
 
   const anchorVertex = activeAnchorVertexId
@@ -251,7 +260,33 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                 });
                 setSelectedEntity({ type: 'beam', id });
               }}
+              onQuickAddVerticalPortal={(type: VerticalPortalType) => {
+                const anchor = anchorVertex || { x: 1.5, y: 1.5 };
+                const activeIdx = project.levels.findIndex((l) => l.id === project.activeLevelId);
+                const nextLevel = project.levels[activeIdx + 1] ?? project.levels[activeIdx - 1];
+                const sameTypeCount = (project.verticalPortals || []).filter((p) => p.type === type).length;
+                const draft = createDefaultVerticalPortal({
+                  type,
+                  baseLevelId: project.activeLevelId,
+                  targetLevelId: nextLevel?.id ?? project.activeLevelId,
+                  x: anchor.x,
+                  y: anchor.y,
+                  existingCount: sameTypeCount
+                });
+                const id = addVerticalPortal(draft);
+                setSelectedEntity({ type: 'vertical_portal', id });
+              }}
             />
+
+            {selectedVerticalPortal && (
+              <VerticalPortalInspectorPanel
+                portal={selectedVerticalPortal}
+                levels={project.levels}
+                onUpdatePortal={updateVerticalPortal}
+                onDeletePortal={deleteVerticalPortal}
+                onClose={() => setSelectedEntity(null)}
+              />
+            )}
 
             {(selectedColumn || selectedBeam) && (
               <StructuralInspectorPanel

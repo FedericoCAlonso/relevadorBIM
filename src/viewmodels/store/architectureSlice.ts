@@ -26,6 +26,7 @@ import { deleteSpaceFromProject } from '../../models/architecture/SpaceDeleteEng
 import { resizeSpaceOrthogonal as resizeSpaceOrthogonalHelper } from '../../models/architecture/SpaceOrthogonalResize';
 import { adjustOpeningOnWallResize } from '../../models/architecture/WallSnapEngine';
 import type { StructuralColumn, StructuralBeam } from '../../models/architecture/StructuralElement';
+import type { VerticalPortal } from '../../models/architecture/VerticalPortal';
 import {
   generateUniqueId,
   type ArchitectureSlice,
@@ -976,6 +977,43 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
         },
         selectedEntity: state.selectedEntity?.id === beamId ? null : state.selectedEntity,
         selectedEntities: state.selectedEntities.filter((e) => e.id !== beamId)
+      })),
+
+    addVerticalPortal: (portal) => {
+      const id = generateUniqueId('vportal');
+      const newPortal: VerticalPortal = { ...portal, id };
+      set((state) => ({
+        project: {
+          ...state.project,
+          verticalPortals: [...(state.project.verticalPortals || []), newPortal],
+          meta: { ...state.project.meta, updatedAt: Date.now() }
+        },
+        selectedEntity: { type: 'vertical_portal', id }
+      }));
+      return id;
+    },
+
+    updateVerticalPortal: (portalId, updates, options) =>
+      set((state) => ({
+        project: {
+          ...state.project,
+          verticalPortals: (state.project.verticalPortals || []).map((p) =>
+            p.id === portalId ? { ...p, ...updates } : p
+          ),
+          meta: { ...state.project.meta, updatedAt: Date.now() }
+        },
+        ...(options?.skipHistory ? { _skipHistory: true } : {})
+      })),
+
+    deleteVerticalPortal: (portalId) =>
+      set((state) => ({
+        project: {
+          ...state.project,
+          verticalPortals: (state.project.verticalPortals || []).filter((p) => p.id !== portalId),
+          meta: { ...state.project.meta, updatedAt: Date.now() }
+        },
+        selectedEntity: state.selectedEntity?.id === portalId ? null : state.selectedEntity,
+        selectedEntities: state.selectedEntities.filter((e) => e.id !== portalId)
       })),
 
     updateSpace: (spaceId, updates) =>

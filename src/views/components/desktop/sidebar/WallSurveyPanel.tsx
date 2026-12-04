@@ -18,10 +18,12 @@ import {
   Undo2,
   Redo2,
   Building2,
-  Layers
+  Layers,
+  ArrowUpDown
 } from 'lucide-react';
 import { WALL_JUSTIFICATION_OPTIONS } from '../../../../config';
 import type { WallJustification, WallVertex } from '../../../../models/architecture/Wall';
+import type { VerticalPortalType } from '../../../../models/architecture/VerticalPortal';
 import type { RelativeTurnType } from '../../../../viewmodels/useSurveyViewModel';
 
 export interface WallSurveyPanelProps {
@@ -42,6 +44,7 @@ export interface WallSurveyPanelProps {
   onRedo: () => void;
   onQuickAddColumn: () => void;
   onQuickAddBeam: () => void;
+  onQuickAddVerticalPortal: (type: VerticalPortalType) => void;
 }
 
 export const WallSurveyPanel: React.FC<WallSurveyPanelProps> = React.memo(
@@ -62,7 +65,8 @@ export const WallSurveyPanel: React.FC<WallSurveyPanelProps> = React.memo(
     onUndo,
     onRedo,
     onQuickAddColumn,
-    onQuickAddBeam
+    onQuickAddBeam,
+    onQuickAddVerticalPortal
   }) => {
     return (
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-3">
@@ -230,6 +234,41 @@ export const WallSurveyPanel: React.FC<WallSurveyPanelProps> = React.memo(
             >
               <Layers size={13} className="text-slate-600" />
               <span>+ Viga Saliente</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-slate-200">
+          <label className="text-[10px] font-bold text-slate-500 block mb-1.5 uppercase tracking-wider">
+            + Circulación Vertical & Plenos
+          </label>
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => onQuickAddVerticalPortal('stairs')}
+              className="py-1.5 px-1.5 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl font-bold text-sky-800 flex items-center justify-center gap-1 transition-colors text-[11px] cursor-pointer"
+              title="Insertar escalera (recta, en L o en U) con proyección multinivel"
+            >
+              <Building2 size={12} className="text-sky-600 shrink-0" />
+              <span>Escalera</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onQuickAddVerticalPortal('elevator')}
+              className="py-1.5 px-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl font-bold text-indigo-800 flex items-center justify-center gap-1 transition-colors text-[11px] cursor-pointer"
+              title="Insertar hueco de ascensor o montacargas multinivel"
+            >
+              <ArrowUpDown size={12} className="text-indigo-600 shrink-0" />
+              <span>Ascensor</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onQuickAddVerticalPortal('shaft')}
+              className="py-1.5 px-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl font-bold text-amber-800 flex items-center justify-center gap-1 transition-colors text-[11px] cursor-pointer"
+              title="Insertar pleno técnico / ducto de montantes verticales"
+            >
+              <Layers size={12} className="text-amber-600 shrink-0" />
+              <span>Pleno</span>
             </button>
           </div>
         </div>

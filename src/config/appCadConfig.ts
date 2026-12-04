@@ -273,3 +273,37 @@ export const CAD_CANVAS_PATTERN_STYLES = {
   openAirHatchStrokeWidth: 1.2,
   openAirHatchStrokeOpacity: 0.35
 } as const;
+
+/** Paleta técnica CAD para portales verticales (escaleras, ascensores y plenos de montante). */
+export const CAD_VERTICAL_PORTAL_STYLES = {
+  stairs: {
+    fill: 'rgba(248, 250, 252, 0.92)',
+    fillSelected: 'rgba(219, 234, 254, 0.92)',
+    stroke: '#334155',
+    strokeSelected: '#2563eb',
+    treadStroke: '#64748b',
+    walkStroke: '#0f172a',
+    cutStroke: '#0284c7',
+    labelFill: '#1e293b'
+  },
+  elevator: {
+    fill: 'rgba(241, 245, 249, 0.94)',
+    fillSelected: 'rgba(224, 231, 255, 0.94)',
+    stroke: '#1e293b',
+    strokeSelected: '#4f46e5',
+    crossStroke: '#64748b',
+    doorStroke: '#0284c7',
+    labelFill: '#0f172a'
+  },
+  shaft: {
+    fill: 'rgba(254, 243, 199, 0.72)',
+    fillSelected: 'rgba(253, 230, 138, 0.92)',
+    stroke: '#b45309',
+    strokeSelected: '#2563eb',
+    hatchStroke: '#d97706',
+    labelFill: '#92400e'
+  },
+  levelBadgeFill: '#0f172a',
+  levelBadgeText: '#f8fafc',
+  projectedOpacity: 0.85
+} as const;

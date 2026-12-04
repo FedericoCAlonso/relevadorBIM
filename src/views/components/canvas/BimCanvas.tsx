@@ -22,6 +22,8 @@ import { PatternMatchesLayer } from './layers/PatternMatchesLayer';
 import { BeamsLayer, ColumnsLayer } from './layers/StructuralLayers';
 import { WallsLayer, type WallGripActions } from './layers/WallsLayer';
 import { SpacesLayer } from './layers/SpacesLayer';
+import { VerticalPortalsLayer, type VisibleVerticalPortalItem } from './layers/VerticalPortalsLayer';
+import { isPortalVisibleOnLevel } from '../../../models/architecture/VerticalPortal';
 import { OpeningsLayer } from './layers/OpeningsLayer';
 import { VerticesLayer } from './layers/VerticesLayer';
 import { PreviewRayLayer } from './layers/PreviewRayLayer';
@@ -218,6 +220,7 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
     labelDisplayMode,
     updateElectricalElement,
     updatePanel,
+    updateVerticalPortal,
     resizeSpaceOrthogonal,
     deleteSpace
   } = useProjectStore();
@@ -387,6 +390,16 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
     () => (project.columns || []).filter((c) => c.levelId === project.activeLevelId),
     [project.columns, project.activeLevelId]
   );
+  const visibleVerticalPortals = useMemo<VisibleVerticalPortalItem[]>(() => {
+    const result: VisibleVerticalPortalItem[] = [];
+    for (const portal of project.verticalPortals || []) {
+      const vis = isPortalVisibleOnLevel(portal, project.activeLevelId, project.levels);
+      if (vis.visible) {
+        result.push({ portal, role: vis.role });
+      }
+    }
+    return result;
+  }, [project.verticalPortals, project.activeLevelId, project.levels]);
 
   const elementsMap = useMemo(() => {
     const map = new Map<string, SpatialElectricalNode>();
@@ -442,6 +455,11 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
   const handleSelectDimension = useMemo(
     () => (dimId: string) =>
       electricalActionsRef.current.setSelectedEntity({ type: 'dimension', id: dimId }),
+    []
+  );
+  const handleSelectPortal = useMemo(
+    () => (portalId: string) =>
+      electricalActionsRef.current.setSelectedEntity({ type: 'vertical_portal', id: portalId }),
     []
   );
 
@@ -550,6 +568,20 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
             onResizeSpaceOrthogonal={resizeSpaceOrthogonal}
             onStartMovingSpace={onStartMovingSpace}
             onDeleteSpace={deleteSpace}
+          />
+          <VerticalPortalsLayer
+            items={visibleVerticalPortals}
+            levels={project.levels}
+            zoom={zoom}
+            selectedPortalId={selectedEntity?.type === 'vertical_portal' ? selectedEntity.id : null}
+            isArchitectureLocked={isArchitectureLocked}
+            wasDraggingRecentlyRef={wasDraggingRecentlyRef}
+            isInteractionInterceptedRef={isInteractionInterceptedRef}
+            isDraggingObjectRef={isDraggingObjectRef}
+            lastDragEndTimeRef={lastDragEndTimeRef}
+            triggerPlacementRef={triggerPlacementRef}
+            onSelectPortal={handleSelectPortal}
+            onUpdatePortal={updateVerticalPortal}
           />
           <BeamsLayer
             beams={activeLevelBeams}

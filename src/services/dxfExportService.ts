@@ -9,6 +9,13 @@
 import type { BuildingProject } from '../models/architecture/BuildingProject';
 import type { SpatialElectricalNode } from '../models/electrical/ElectricalModel';
 import { resolveSpacePolygon, calculatePolygonArea, calculatePolygonCentroid } from '../models/architecture/Space';
+import {
+  getVerticalPortalPolygon,
+  computeStairsRenderGeometry,
+  computeElevatorRenderGeometry,
+  portalLocalToWorld,
+  isPortalVisibleOnLevel
+} from '../models/architecture/VerticalPortal';
 import { getSymbolById } from '../models/electrical/symbolsLib';
 
 /** Sanitiza textos DXF eliminando saltos de línea que romperían el formato par código/valor. */
@@ -38,7 +45,7 @@ export function exportProjectToDxf(project: BuildingProject): string {
   add(2, 'TABLES');
   add(0, 'TABLE');
   add(2, 'LAYER');
-  add(70, 7);
+  add(70, 8);
 
   const defineLayer = (name: string, color: number) => {
     add(0, 'LAYER');
@@ -48,10 +55,11 @@ export function exportProjectToDxf(project: BuildingProject): string {
     add(6, 'CONTINUOUS');
   };
 
-  defineLayer('ARQ_MUROS', 7);       // 7 = Blanco / Negro
-  defineLayer('ARQ_ABERTURAS', 4);   // 4 = Cian
-  defineLayer('ARQ_AMBIENTES', 8);   // 8 = Gris
-  defineLayer('ELEC_TABLEROS', 3);   // 3 = Verde
+  defineLayer('ARQ_MUROS', 7);            // 7 = Blanco / Negro
+  defineLayer('ARQ_ABERTURAS', 4);        // 4 = Cian
+  defineLayer('ARQ_AMBIENTES', 8);        // 8 = Gris
+  defineLayer('ARQ_CIRCULACION_VERT', 6); // 6 = Magenta (Escaleras, Ascensores, Plenos)
+  defineLayer('ELEC_TABLEROS', 3);        // 3 = Verde
   defineLayer('ELEC_BOCAS', 1);      // 1 = Rojo
   defineLayer('ELEC_CANERIAS', 30);  // 30 = Naranja
   defineLayer('COTAS_METRICAS', 2);  // 2 = Amarillo
@@ -150,6 +158,76 @@ export function exportProjectToDxf(project: BuildingProject): string {
     add(30, zLevel);
     add(40, 0.25); // Altura de texto en metros
     add(1, `${space.name} (${area.toFixed(1)} m2)`);
+  }
+
+  // B2. Exportar Portales Verticales (Escaleras, Ascensores, Plenos) en capa ARQ_CIRCULACION_VERT
+  for (const portal of project.verticalPortals || []) {
+    const poly = getVerticalPortalPolygon(portal);
+    if (poly.length < 4) continue;
+
+    const targetLevels = (project.levels || []).filter(
+      (lvl) => isPortalVisibleOnLevel(portal, lvl.id, project.levels).visible
+    );
+    const exportLevels = targetLevels.length > 0 ? targetLevels : [{ id: portal.baseLevelId, elevationZ: getLevelElevation(portal.baseLevelId) }];
+
+    const addLocalLine = (x1: number, y1: number, x2: number, y2: number, z: number) => {
+      const p1 = portalLocalToWorld(portal, { x: x1, y: y1 });
+      const p2 = portalLocalToWorld(portal, { x: x2, y: y2 });
+      add(0, 'LINE');
+      add(8, 'ARQ_CIRCULACION_VERT');
+      add(10, p1.x);
+      add(20, -p1.y);
+      add(30, z);
+      add(11, p2.x);
+      add(21, -p2.y);
+      add(31, z);
+    };
+
+    for (const lvl of exportLevels) {
+      const zLevel = lvl.elevationZ ?? 0;
+
+      // Contorno rectangular rotado
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i];
+        const b = poly[(i + 1) % poly.length];
+        add(0, 'LINE');
+        add(8, 'ARQ_CIRCULACION_VERT');
+        add(10, a.x);
+        add(20, -a.y);
+        add(30, zLevel);
+        add(11, b.x);
+        add(21, -b.y);
+        add(31, zLevel);
+      }
+
+      if (portal.type === 'stairs') {
+        const geom = computeStairsRenderGeometry(portal);
+        for (const t of geom.treads) {
+          addLocalLine(t.x1, t.y1, t.x2, t.y2, zLevel);
+        }
+        if (geom.dividerLine) {
+          addLocalLine(geom.dividerLine.x1, geom.dividerLine.y1, geom.dividerLine.x2, geom.dividerLine.y2, zLevel);
+        }
+      } else if (portal.type === 'elevator') {
+        const geom = computeElevatorRenderGeometry(portal);
+        for (const d of geom.crossDiagonals) {
+          addLocalLine(d.x1, d.y1, d.x2, d.y2, zLevel);
+        }
+      } else {
+        const hw = portal.width / 2;
+        const hl = portal.length / 2;
+        addLocalLine(-hw, -hl, hw, hl, zLevel);
+        addLocalLine(hw, -hl, -hw, hl, zLevel);
+      }
+
+      add(0, 'TEXT');
+      add(8, 'ARQ_CIRCULACION_VERT');
+      add(10, portal.x);
+      add(20, -portal.y);
+      add(30, zLevel);
+      add(40, 0.16);
+      add(1, `${portal.name} (${portal.width.toFixed(2)}x${portal.length.toFixed(2)}m)`);
+    }
   }
 
   // C. Exportar Bocas Eléctricas en capa ELEC_BOCAS

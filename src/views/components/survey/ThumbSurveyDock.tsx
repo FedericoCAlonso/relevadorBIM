@@ -24,6 +24,11 @@ import type { OpeningSwing } from '../../../models/architecture/Opening';
 import { type DimensionLine, calculateDimensionDistance } from '../../../models/architecture/DimensionLine';
 import type { ConduitRoutingMode, ConduitRoutingPlane } from '../../../models/electrical/ElectricalModel';
 import { getWallLength, flipWallMountedNodeSide, type WallJustification } from '../../../models/architecture/Wall';
+import {
+  createDefaultVerticalPortal,
+  getPortalLevelsBadge,
+  type VerticalPortalType
+} from '../../../models/architecture/VerticalPortal';
 import { useElectricalViewModel } from '../../../viewmodels/useElectricalViewModel';
 import { getPlantaSymbolCategories, getSymbolsByCategory, getSymbolById } from '../../../models/electrical/symbolsLib';
 import { AeaSymbolIcon } from '../electrical/AeaSymbolIcon';
@@ -158,7 +163,10 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
     deleteBeam,
     updateColumn,
     addColumn,
-    addBeam
+    addBeam,
+    addVerticalPortal,
+    updateVerticalPortal,
+    deleteVerticalPortal
   } = useProjectStore();
 
   const { conduitOccupancy } = useElectricalViewModel();
@@ -190,6 +198,10 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
     selectedEntity?.type === 'column' ? (project.columns || []).find((c) => c.id === selectedEntity.id) : null;
   const selectedBeam =
     selectedEntity?.type === 'beam' ? (project.beams || []).find((b) => b.id === selectedEntity.id) : null;
+  const selectedVerticalPortal =
+    selectedEntity?.type === 'vertical_portal'
+      ? (project.verticalPortals || []).find((p) => p.id === selectedEntity.id)
+      : null;
   const selectedDimension =
     selectedEntity?.type === 'dimension'
       ? (project.dimensions || []).find((d: DimensionLine) => d.id === selectedEntity.id)
@@ -217,6 +229,22 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
       material: 'concrete'
     });
     setSelectedEntity({ type: 'column', id });
+  };
+
+  const handleQuickAddVerticalPortal = (type: VerticalPortalType) => {
+    const activeIdx = project.levels.findIndex((l) => l.id === project.activeLevelId);
+    const nextLevel = project.levels[activeIdx + 1] ?? project.levels[activeIdx - 1];
+    const sameTypeCount = (project.verticalPortals || []).filter((p) => p.type === type).length;
+    const draft = createDefaultVerticalPortal({
+      type,
+      baseLevelId: project.activeLevelId,
+      targetLevelId: nextLevel?.id ?? project.activeLevelId,
+      x: anchorVertex ? anchorX : 1.5,
+      y: anchorVertex ? anchorY : 1.5,
+      existingCount: sameTypeCount
+    });
+    const id = addVerticalPortal(draft);
+    setSelectedEntity({ type: 'vertical_portal', id });
   };
 
   const handleQuickAddBeam = () => {
@@ -574,6 +602,7 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
                   else if (entity.type === 'dimension') deleteDimensionLine(entity.id);
                   else if (entity.type === 'column') deleteColumn(entity.id);
                   else if (entity.type === 'beam') deleteBeam(entity.id);
+                  else if (entity.type === 'vertical_portal') deleteVerticalPortal(entity.id);
                 });
                 clearSelection();
               }
@@ -592,7 +621,7 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
   // ═════════════════════════════════════════════════════════════════════════
   // CASO 1B: INSPECTOR CONTEXTUAL (Elemento Único Seleccionado en el Plano)
   // ═════════════════════════════════════════════════════════════════════════
-  if (selectedWall || selectedOpening || selectedElectricalElement || selectedConduit || selectedColumn || selectedBeam || selectedDimension) {
+  if (selectedWall || selectedOpening || selectedElectricalElement || selectedConduit || selectedColumn || selectedBeam || selectedDimension || selectedVerticalPortal) {
     return (
       <footer
         className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl border-t border-slate-200 shadow-2xl p-2 sm:p-2.5 flex flex-col gap-2 z-20 touch-manipulation animate-in slide-in-from-bottom duration-150 w-full max-w-full overflow-hidden"
@@ -1222,6 +1251,75 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
             </>
           );
         })()}
+
+        {/* ── Inspector de Portal Vertical (Escalera / Ascensor / Pleno) en Móvil ── */}
+        {selectedVerticalPortal && (
+          <>
+            <div className="flex items-center justify-between text-xs px-1 w-full min-w-0">
+              <div className="flex items-center gap-1.5 font-medium text-slate-800 truncate min-w-0">
+                <ArrowUpDown size={14} className="text-sky-600 shrink-0" />
+                <span className="font-bold truncate">{selectedVerticalPortal.name}</span>
+                <span className="font-mono text-[11px] text-slate-500 shrink-0">
+                  {selectedVerticalPortal.width.toFixed(2)}×{selectedVerticalPortal.length.toFixed(2)}m
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-slate-900 text-white font-mono text-[10px] shrink-0">
+                  {getPortalLevelsBadge(selectedVerticalPortal, project.levels)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedEntity(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg shrink-0 ml-1 cursor-pointer"
+                title="Cerrar selección"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5 w-full min-w-0">
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('open-vertical-portal-modal'))}
+                className="flex items-center gap-1 px-3 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
+              >
+                <SlidersHorizontal size={13} />
+                <span>Propiedades</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updateVerticalPortal(selectedVerticalPortal.id, {
+                    rotationDeg: ((selectedVerticalPortal.rotationDeg || 0) + 90) % 360
+                  })
+                }
+                className="flex items-center gap-1 px-3 py-2 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 rounded-xl text-xs font-semibold whitespace-nowrap border border-slate-300 cursor-pointer"
+              >
+                <RotateCw size={13} />
+                <span>Girar 90°</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await confirmAction({
+                    title: `Eliminar "${selectedVerticalPortal.name}"`,
+                    message: 'Se quitará este portal vertical de todos los niveles donde se proyecta.',
+                    confirmLabel: 'Eliminar'
+                  });
+                  if (ok) {
+                    deleteVerticalPortal(selectedVerticalPortal.id);
+                    setSelectedEntity(null);
+                  }
+                }}
+                className="p-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl transition-colors ml-auto flex-shrink-0 cursor-pointer"
+                title="Eliminar portal vertical"
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          </>
+        )}
       </footer>
     );
   }
@@ -1321,11 +1419,11 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
               <span className="text-blue-600 font-bold">📍 Anclaje:</span>
               <span className="font-mono text-slate-800 font-semibold truncate">{anchorLabel}</span>
             </div>
-            <div className="flex items-center gap-1 shrink-0 ml-1">
+            <div className="flex items-center gap-1 overflow-x-auto scrollbar-none shrink-0 ml-1">
               <button
                 type="button"
                 onClick={handleQuickAddColumn}
-                className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 border border-slate-300 rounded-lg text-[10px] font-bold flex items-center gap-0.5 transition-all cursor-pointer"
+                className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 border border-slate-300 rounded-lg text-[10px] font-bold flex items-center gap-0.5 transition-all cursor-pointer shrink-0"
                 title="Insertar columna de H°A° en el punto de anclaje"
               >
                 <Building2 size={11} className="text-slate-600" />
@@ -1334,11 +1432,35 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
               <button
                 type="button"
                 onClick={handleQuickAddBeam}
-                className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 border border-slate-300 rounded-lg text-[10px] font-bold flex items-center gap-0.5 transition-all cursor-pointer"
+                className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 border border-slate-300 rounded-lg text-[10px] font-bold flex items-center gap-0.5 transition-all cursor-pointer shrink-0"
                 title="Insertar viga saliente bajo losa en el punto de anclaje"
               >
                 <Layers size={11} className="text-slate-600" />
                 <span>+ Viga</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleQuickAddVerticalPortal('stairs')}
+                className="px-2 py-0.5 bg-sky-50 hover:bg-sky-100 active:scale-95 text-sky-800 border border-sky-200 rounded-lg text-[10px] font-bold transition-all cursor-pointer shrink-0"
+                title="Insertar escalera multinivel"
+              >
+                + Esc
+              </button>
+              <button
+                type="button"
+                onClick={() => handleQuickAddVerticalPortal('elevator')}
+                className="px-2 py-0.5 bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-800 border border-indigo-200 rounded-lg text-[10px] font-bold transition-all cursor-pointer shrink-0"
+                title="Insertar ascensor multinivel"
+              >
+                + Asc
+              </button>
+              <button
+                type="button"
+                onClick={() => handleQuickAddVerticalPortal('shaft')}
+                className="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-800 border border-amber-200 rounded-lg text-[10px] font-bold transition-all cursor-pointer shrink-0"
+                title="Insertar pleno / montante técnica"
+              >
+                + Pleno
               </button>
             </div>
           </div>

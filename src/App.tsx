@@ -26,6 +26,7 @@ import { usePwaViewModel } from './viewmodels/usePwaViewModel';
 import { useDialogStore } from './viewmodels/useDialogStore';
 import { VoiceConfirmationToast } from './views/components/nlp/VoiceConfirmationToast';
 import { AppDialogHost } from './views/components/common/AppDialogHost';
+import { VerticalPortalInspectorPanel } from './views/components/architecture/VerticalPortalInspectorPanel';
 
 // Code-splitting (React.lazy) de modales pesados para reducir el bundle inicial en obra
 const SpaceEditModal = lazy(() =>
@@ -110,6 +111,8 @@ export function App() {
     deleteDimensionLine,
     deleteColumn,
     deleteBeam,
+    updateVerticalPortal,
+    deleteVerticalPortal,
     deleteSpace
   } = useProjectStore();
 
@@ -246,6 +249,7 @@ export function App() {
   const [showElectricalReportModal, setShowElectricalReportModal] = useState(false);
   const [showBatchSelectModal, setShowBatchSelectModal] = useState(false);
   const [showBulkEditModal, setShowBulkEditModal] = useState(false);
+  const [showVerticalPortalModal, setShowVerticalPortalModal] = useState(false);
   const [editingSpaceId, setEditingSpaceId] = useState<string | null>(null);
 
   // Entidades eléctricas seleccionadas para modales
@@ -255,6 +259,10 @@ export function App() {
       : null;
   const selectedConduit =
     selectedEntity?.type === 'conduit' ? project.conduits.find((c) => c.id === selectedEntity.id) : null;
+  const selectedVerticalPortal =
+    selectedEntity?.type === 'vertical_portal'
+      ? (project.verticalPortals || []).find((p) => p.id === selectedEntity.id) ?? null
+      : null;
 
   // Atajos de teclado CAD (Ctrl+Z para deshacer, Escape para deseleccionar, Supr para borrar, Enter para confirmar muestra)
   const handleKeyDownRef = useRef<((e: KeyboardEvent) => void) | null>(null);
@@ -295,6 +303,7 @@ export function App() {
           showElectricalReportModal ||
           showBatchSelectModal ||
           showBulkEditModal ||
+          (showVerticalPortalModal && selectedVerticalPortal) ||
           editingSpaceId ||
           showCalibrationModal ||
           showUnderlayAdjustModal ||
@@ -311,6 +320,7 @@ export function App() {
           else if (showConduitModal) setShowConduitModal(false);
           else if (showElementModal) setShowElementModal(false);
           else if (showBulkEditModal) setShowBulkEditModal(false);
+          else if (showVerticalPortalModal) setShowVerticalPortalModal(false);
           else if (showBatchSelectModal) setShowBatchSelectModal(false);
           else if (showCircuitsModal) setShowCircuitsModal(false);
           else if (showElectricalReportModal) setShowElectricalReportModal(false);
@@ -423,6 +433,7 @@ export function App() {
             else if (entity.type === 'dimension') deleteDimensionLine(entity.id);
             else if (entity.type === 'column') deleteColumn(entity.id);
             else if (entity.type === 'beam') deleteBeam(entity.id);
+            else if (entity.type === 'vertical_portal') deleteVerticalPortal(entity.id);
           });
           clearSelection();
           return;
@@ -437,6 +448,7 @@ export function App() {
           else if (selectedEntity.type === 'dimension') deleteDimensionLine(selectedEntity.id);
           else if (selectedEntity.type === 'column') deleteColumn(selectedEntity.id);
           else if (selectedEntity.type === 'beam') deleteBeam(selectedEntity.id);
+          else if (selectedEntity.type === 'vertical_portal') deleteVerticalPortal(selectedEntity.id);
           setSelectedEntity(null);
         }
       }
@@ -457,6 +469,7 @@ export function App() {
     const handleOpenConduit = () => setShowConduitModal(true);
     const handleOpenBranch = () => setShowBranchModal(true);
     const handleOpenBulkEdit = () => setShowBulkEditModal(true);
+    const handleOpenVerticalPortal = () => setShowVerticalPortalModal(true);
 
     window.addEventListener('open-tee-modal', handleOpenTee);
     window.addEventListener('open-opening-modal', handleOpenOpening);
@@ -464,6 +477,7 @@ export function App() {
     window.addEventListener('open-conduit-edit-modal', handleOpenConduit);
     window.addEventListener('open-branch-edit-modal', handleOpenBranch);
     window.addEventListener('open-bulk-edit-modal', handleOpenBulkEdit);
+    window.addEventListener('open-vertical-portal-modal', handleOpenVerticalPortal);
 
     return () => {
       window.removeEventListener('open-tee-modal', handleOpenTee);
@@ -472,6 +486,7 @@ export function App() {
       window.removeEventListener('open-conduit-edit-modal', handleOpenConduit);
       window.removeEventListener('open-branch-edit-modal', handleOpenBranch);
       window.removeEventListener('open-bulk-edit-modal', handleOpenBulkEdit);
+      window.removeEventListener('open-vertical-portal-modal', handleOpenVerticalPortal);
     };
   }, []);
 
@@ -1248,6 +1263,31 @@ export function App() {
         {isWallElevationOpen && <WallElevationModal />}
 
         {isCeilingPlanOpen && <CeilingPlanModal />}
+
+        {showVerticalPortalModal && selectedVerticalPortal && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Propiedades de Portal Vertical"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowVerticalPortalModal(false);
+            }}
+            className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in duration-150"
+          >
+            <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-3 shadow-2xl">
+              <VerticalPortalInspectorPanel
+                portal={selectedVerticalPortal}
+                levels={project.levels}
+                onUpdatePortal={updateVerticalPortal}
+                onDeletePortal={(id) => {
+                  deleteVerticalPortal(id);
+                  setShowVerticalPortalModal(false);
+                }}
+                onClose={() => setShowVerticalPortalModal(false)}
+              />
+            </div>
+          </div>
+        )}
       </Suspense>
 
       {/* 16. Modal y Toast de Voz en Lenguaje Natural (accesible desde barra superior, menú y Ctrl+K) */}
