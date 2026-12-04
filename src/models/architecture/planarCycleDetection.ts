@@ -86,22 +86,30 @@ export function findEnclosedCycles(
   const CORNER_SNAP_TOLERANCE = CAD_SNAP_CONFIG.VERTEX_TOLERANCE_M;
   const T_JUNCTION_TOLERANCE = CAD_SNAP_CONFIG.WALL_SLIDE_TOLERANCE_M;
 
-  // Unificación previa de esquinas dentro de la tolerancia de snap
+  // Unificación previa de esquinas dentro de la tolerancia de snap (Union-Find seguro sin ciclos)
   const vertexRemap = new Map<string, string>();
   const getRootVertex = (id: string): string => {
     let curr = id;
-    while (vertexRemap.has(curr)) {
+    const seen = new Set<string>();
+    while (vertexRemap.has(curr) && !seen.has(curr)) {
+      seen.add(curr);
       curr = vertexRemap.get(curr)!;
     }
     return curr;
+  };
+  const unionVertices = (fromId: string, toId: string): void => {
+    const rootFrom = getRootVertex(fromId);
+    const rootTo = getRootVertex(toId);
+    if (rootFrom === rootTo) return;
+    vertexRemap.set(rootFrom, rootTo);
   };
 
   const vEntries = Array.from(vMap.entries());
   for (let i = 0; i < vEntries.length; i++) {
     const [idA, ptA] = vEntries[i];
-    const rootA = getRootVertex(idA);
     for (let j = i + 1; j < vEntries.length; j++) {
       const [idB, ptB] = vEntries[j];
+      const rootA = getRootVertex(idA);
       const rootB = getRootVertex(idB);
       if (rootA === rootB) continue;
 
@@ -112,7 +120,7 @@ export function findEnclosedCycles(
       );
       const dist = Math.hypot(ptA.x - ptB.x, ptA.y - ptB.y);
       if (dist <= CORNER_SNAP_TOLERANCE && (!directWall || dist < 0.05)) {
-        vertexRemap.set(rootB, rootA);
+        unionVertices(rootB, rootA);
         ptB.x = ptA.x;
         ptB.y = ptA.y;
       }
@@ -178,8 +186,12 @@ export function findEnclosedCycles(
   for (let i = 0; i < segments.length; i++) {
     const s = segments[i];
     for (const [vId, pt] of vMap.entries()) {
+      const segV1Root = getRootVertex(s.v1Id);
+      const segV2Root = getRootVertex(s.v2Id);
+      if (segV1Root === segV2Root) break;
+
       const rootVId = getRootVertex(vId);
-      if (rootVId === s.v1Id || rootVId === s.v2Id) continue;
+      if (rootVId === segV1Root || rootVId === segV2Root) continue;
 
       const { dist, t, proj } = pointToSegmentDistance(pt, s.p1, s.p2);
       const len = Math.hypot(s.p2.x - s.p1.x, s.p2.y - s.p1.y);
@@ -189,12 +201,12 @@ export function findEnclosedCycles(
 
       if (dist <= T_JUNCTION_TOLERANCE) {
         if (distFromEnds < CORNER_SNAP_TOLERANCE) {
-          const targetRoot = distFromStart < distFromEnd ? s.v1Id : s.v2Id;
+          const targetRoot = distFromStart < distFromEnd ? segV1Root : segV2Root;
           const targetCoord = vMap.get(targetRoot);
-          if (targetCoord) {
+          if (targetCoord && rootVId !== targetRoot) {
             pt.x = targetCoord.x;
             pt.y = targetCoord.y;
-            vertexRemap.set(rootVId, targetRoot);
+            unionVertices(rootVId, targetRoot);
             if (verticesMap instanceof Map && verticesMap.has(vId)) {
               const orig = verticesMap.get(vId)!;
               orig.x = targetCoord.x;
@@ -234,6 +246,7 @@ export function findEnclosedCycles(
     const dx = p2.x - p1.x;
     const dy = p2.y - p1.y;
     const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1e-6) continue;
 
     const uniquePoints: { pt: { x: number; y: number }; t: number; id: string }[] = [
       { pt: p1, t: 0, id: sV1 },
