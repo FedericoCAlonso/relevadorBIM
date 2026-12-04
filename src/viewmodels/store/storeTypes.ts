@@ -34,6 +34,7 @@ import type { DimensionLine } from '../../models/architecture/DimensionLine';
 import type { StructuralColumn, StructuralBeam } from '../../models/architecture/StructuralElement';
 import type { VerticalPortal } from '../../models/architecture/VerticalPortal';
 import type { ElectricalBranch, BranchUpdatePayload } from '../../models/electrical/electricalBranch';
+import type { SchematicRoomDraft } from '../../models/surveying/SchematicBuilder';
 
 let idCounter = 0;
 export function generateUniqueId(prefix = 'id'): string {
@@ -247,6 +248,11 @@ export interface ArchitectureSlice {
   }) => string;
   moveSpace: (spaceId: string, delta: Vector2D) => void;
   deleteSpace: (spaceId: string) => void;
+  applySchematicDrafts: (params: {
+    drafts: ReadonlyArray<SchematicRoomDraft>;
+    anchorOffset?: Vector2D;
+    generatePresumedConduits?: boolean;
+  }) => { spacesCreated: number; outletsCreated: number; conduitsCreated: number };
 
   addDimensionLine: (dimension: DimensionLine) => void;
   updateDimensionLine: (dimensionId: string, updates: Partial<DimensionLine>) => void;

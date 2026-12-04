@@ -22,7 +22,8 @@ import {
   Move,
   Ruler,
   Eye,
-  Trash2
+  Trash2,
+  LayoutGrid
 } from 'lucide-react';
 import { ARCHITECTURAL_SPACE_CONFIG } from '../../../../config';
 import type { Space } from '../../../../models/architecture/Space';
@@ -69,6 +70,7 @@ export interface SpacesTabPanelProps {
   onStartMovingSpace?: (spaceId: string, initialAnchorPreset?: SpaceAnchorPreset) => void;
   onDeleteSpace?: (spaceId: string) => void;
   onAddExteriorZone?: (presetId?: string) => void;
+  onOpenSchematicBuilder?: () => void;
 }
 
 export const SpacesTabPanel: React.FC<SpacesTabPanelProps> = React.memo(
@@ -84,7 +86,8 @@ export const SpacesTabPanel: React.FC<SpacesTabPanelProps> = React.memo(
     onStartDrawingOverhang,
     onStartMovingSpace,
     onDeleteSpace,
-    onAddExteriorZone
+    onAddExteriorZone,
+    onOpenSchematicBuilder
   }) => {
     const limitSurfaceBreakdown = calculateProjectLimitSurface(
       activeLevelSpaces as Space[],
@@ -101,13 +104,26 @@ export const SpacesTabPanel: React.FC<SpacesTabPanelProps> = React.memo(
               Identificación y clasificación AEA 771
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onAutoDetectSpaces}
-            className="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer"
-          >
-            Actualizar
-          </button>
+          <div className="flex items-center gap-1">
+            {onOpenSchematicBuilder && (
+              <button
+                type="button"
+                onClick={onOpenSchematicBuilder}
+                className="px-2.5 py-1 bg-blue-600 text-white hover:bg-blue-700 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1"
+                title="Armar esquema rápido de ambientes conectados desde planilla"
+              >
+                <LayoutGrid size={12} />
+                <span>Esquema</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onAutoDetectSpaces}
+              className="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer"
+            >
+              Actualizar
+            </button>
+          </div>
         </div>
 
         {activeLevelSpaces.length > 0 && (

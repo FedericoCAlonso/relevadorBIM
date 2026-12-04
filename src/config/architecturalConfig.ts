@@ -266,3 +266,238 @@ export const EXTERIOR_ZONE_PRESETS: readonly ExteriorZonePreset[] = [
     lengthM: 2.5
   }
 ] as const;
+
+export type SchematicAttachSide = 'north' | 'east' | 'south' | 'west';
+export type SchematicAlignment = 'start' | 'center' | 'end';
+
+export interface SchematicSizePreset {
+  readonly id: string;
+  readonly label: string;
+  readonly widthM: number;
+  readonly lengthM: number;
+}
+
+export const SCHEMATIC_SIZE_PRESETS: readonly SchematicSizePreset[] = [
+  { id: 'chico', label: 'Chico 2×2', widthM: 2.0, lengthM: 2.0 },
+  { id: 'medio', label: 'Medio 3×3', widthM: 3.0, lengthM: 3.0 },
+  { id: 'grande', label: 'Grande 4×5', widthM: 4.0, lengthM: 5.0 },
+  { id: 'pasillo', label: 'Pasillo 1.1×4', widthM: 1.1, lengthM: 4.0 }
+] as const;
+
+export interface SchematicRoomTemplate {
+  readonly id: string;
+  readonly label: string;
+  readonly defaultName: string;
+  readonly category: SpaceCategory;
+  readonly widthM: number;
+  readonly lengthM: number;
+  readonly defaultOutlets: readonly { readonly symbolId: string; readonly count: number }[];
+}
+
+export const SCHEMATIC_ROOM_TEMPLATES: readonly SchematicRoomTemplate[] = [
+  {
+    id: 'living',
+    label: 'Living',
+    defaultName: 'Living',
+    category: 'living',
+    widthM: 4.0,
+    lengthM: 5.0,
+    defaultOutlets: [
+      { symbolId: 'sym-planta-boca-techo', count: 1 },
+      { symbolId: 'sym-planta-toma', count: 3 },
+      { symbolId: 'sym-planta-llave-1', count: 1 }
+    ]
+  },
+  {
+    id: 'cocina',
+    label: 'Cocina',
+    defaultName: 'Cocina',
+    category: 'cocina',
+    widthM: 2.8,
+    lengthM: 3.5,
+    defaultOutlets: [
+      { symbolId: 'sym-planta-boca-techo', count: 1 },
+      { symbolId: 'sym-planta-toma', count: 3 },
+      { symbolId: 'sym-planta-llave-1', count: 1 }
+    ]
+  },
+  {
+    id: 'dormitorio',
+    label: 'Dormitorio',
+    defaultName: 'Dormitorio',
+    category: 'dormitorio',
+    widthM: 3.2,
+    lengthM: 3.4,
+    defaultOutlets: [
+      { symbolId: 'sym-planta-boca-techo', count: 1 },
+      { symbolId: 'sym-planta-toma', count: 2 },
+      { symbolId: 'sym-planta-llave-1', count: 1 }
+    ]
+  },
+  {
+    id: 'bano',
+    label: 'Baño',
+    defaultName: 'Baño',
+    category: 'bano',
+    widthM: 1.8,
+    lengthM: 2.2,
+    defaultOutlets: [
+      { symbolId: 'sym-planta-boca-techo', count: 1 },
+      { symbolId: 'sym-planta-toma', count: 1 },
+      { symbolId: 'sym-planta-llave-1', count: 1 }
+    ]
+  },
+  {
+    id: 'pasillo',
+    label: 'Pasillo',
+    defaultName: 'Pasillo',
+    category: 'pasillo',
+    widthM: 1.1,
+    lengthM: 4.0,
+    defaultOutlets: [
+      { symbolId: 'sym-planta-boca-techo', count: 1 },
+      { symbolId: 'sym-planta-llave-1', count: 1 }
+    ]
+  },
+  {
+    id: 'cochera',
+    label: 'Cochera',
+    defaultName: 'Cochera',
+    category: 'cochera',
+    widthM: 3.0,
+    lengthM: 5.5,
+    defaultOutlets: [
+      { symbolId: 'sym-planta-boca-techo', count: 1 },
+      { symbolId: 'sym-planta-toma', count: 1 },
+      { symbolId: 'sym-planta-llave-1', count: 1 }
+    ]
+  },
+  {
+    id: 'lavadero',
+    label: 'Lavadero',
+    defaultName: 'Lavadero',
+    category: 'lavadero',
+    widthM: 1.8,
+    lengthM: 2.0,
+    defaultOutlets: [
+      { symbolId: 'sym-planta-boca-techo', count: 1 },
+      { symbolId: 'sym-planta-toma', count: 2 },
+      { symbolId: 'sym-planta-llave-1', count: 1 }
+    ]
+  },
+  {
+    id: 'otro',
+    label: 'Local / Otro',
+    defaultName: 'Ambiente',
+    category: 'otro',
+    widthM: 3.5,
+    lengthM: 3.5,
+    defaultOutlets: [
+      { symbolId: 'sym-planta-boca-techo', count: 1 },
+      { symbolId: 'sym-planta-toma', count: 2 }
+    ]
+  }
+] as const;
+
+export interface SchematicAttachSideOption {
+  readonly id: SchematicAttachSide;
+  readonly label: string;
+  readonly arrow: string;
+}
+
+export const SCHEMATIC_ATTACH_SIDE_OPTIONS: readonly SchematicAttachSideOption[] = [
+  { id: 'north', label: 'Norte', arrow: '↑' },
+  { id: 'east', label: 'Este', arrow: '→' },
+  { id: 'south', label: 'Sur', arrow: '↓' },
+  { id: 'west', label: 'Oeste', arrow: '←' }
+] as const;
+
+export interface SchematicAlignmentOption {
+  readonly id: SchematicAlignment;
+  readonly label: string;
+}
+
+export const SCHEMATIC_ALIGNMENT_OPTIONS: readonly SchematicAlignmentOption[] = [
+  { id: 'start', label: 'Inicio' },
+  { id: 'center', label: 'Centro' },
+  { id: 'end', label: 'Fin' }
+] as const;
+
+export interface SchematicQuickOutletOption {
+  readonly symbolId: string;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly placement: 'ceiling' | 'wall';
+  readonly defaultHeightZ: number;
+  readonly defaultPrefix: string;
+  readonly preferredCircuitType: 'IUG' | 'TUG' | 'TUE' | null;
+  readonly isPanel?: boolean;
+}
+
+export const SCHEMATIC_QUICK_OUTLET_OPTIONS: readonly SchematicQuickOutletOption[] = [
+  {
+    symbolId: 'sym-planta-boca-techo',
+    label: 'Boca Techo',
+    shortLabel: 'Techo',
+    placement: 'ceiling',
+    defaultHeightZ: 2.7,
+    defaultPrefix: 'B',
+    preferredCircuitType: 'IUG'
+  },
+  {
+    symbolId: 'sym-planta-toma',
+    label: 'Tomacorriente',
+    shortLabel: 'Toma',
+    placement: 'wall',
+    defaultHeightZ: 0.3,
+    defaultPrefix: 'TUG',
+    preferredCircuitType: 'TUG'
+  },
+  {
+    symbolId: 'sym-planta-llave-1',
+    label: 'Llave 1P',
+    shortLabel: 'Llave',
+    placement: 'wall',
+    defaultHeightZ: 1.1,
+    defaultPrefix: 'I',
+    preferredCircuitType: 'IUG'
+  },
+  {
+    symbolId: 'sym-planta-boca-pared',
+    label: 'Aplique Pared',
+    shortLabel: 'Aplique',
+    placement: 'wall',
+    defaultHeightZ: 2.1,
+    defaultPrefix: 'A',
+    preferredCircuitType: 'IUG'
+  },
+  {
+    symbolId: 'sym-planta-caja-pase',
+    label: 'Caja de Pase',
+    shortLabel: 'Pase',
+    placement: 'wall',
+    defaultHeightZ: 2.2,
+    defaultPrefix: 'CP',
+    preferredCircuitType: null
+  },
+  {
+    symbolId: 'sym-planta-tp',
+    label: 'Tablero TP',
+    shortLabel: 'Tablero',
+    placement: 'wall',
+    defaultHeightZ: 1.4,
+    defaultPrefix: 'TP',
+    preferredCircuitType: null,
+    isPanel: true
+  }
+] as const;
+
+export const SCHEMATIC_BUILDER_DEFAULTS = {
+  MIN_ROOM_DIM_M: 0.6,
+  MAX_ROOM_DIM_M: 50.0,
+  MIN_SHARED_EDGE_FOR_DOOR_M: 0.9,
+  DEFAULT_DOOR_WIDTH_M: 0.8,
+  DEFAULT_DOOR_HEIGHT_M: 2.05,
+  ROOT_GAP_X_M: 1.0,
+  WALL_OUTLET_EDGE_MARGIN_M: 0.35
+} as const;

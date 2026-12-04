@@ -34,7 +34,8 @@ import {
   DownloadCloud,
   Smartphone,
   RefreshCw,
-  Printer
+  Printer,
+  LayoutGrid
 } from 'lucide-react';
 
 interface MainMenuModalProps {
@@ -48,6 +49,7 @@ interface MainMenuModalProps {
   onOpenElectricalReport?: () => void;
   onOpenBatchSelect?: () => void;
   onOpenVoiceAssistant?: () => void;
+  onOpenSchematicBuilder?: () => void;
   hasUnderlay?: boolean;
   onLoadUnderlay?: (file: File) => void;
   onStartUnderlayCalibration?: () => void;
@@ -73,6 +75,7 @@ export const MainMenuModal: React.FC<MainMenuModalProps> = ({
   onOpenElectricalReport,
   onOpenBatchSelect,
   onOpenVoiceAssistant,
+  onOpenSchematicBuilder,
   hasUnderlay = false,
   onLoadUnderlay,
   onStartUnderlayCalibration,
@@ -274,6 +277,31 @@ export const MainMenuModal: React.FC<MainMenuModalProps> = ({
                 e.target.value = '';
               }}
             />
+
+            {/* Armador Rápido de Esquema (Precisión Incremental) */}
+            {onOpenSchematicBuilder && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenSchematicBuilder();
+                }}
+                className="w-full flex items-center justify-between p-3 bg-blue-50/80 hover:bg-blue-100/80 rounded-2xl border border-blue-200 transition-all text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-blue-600 text-white rounded-xl shadow-xs">
+                    <LayoutGrid size={16} />
+                  </div>
+                  <div>
+                    <div className="font-bold text-blue-950">Armador Rápido de Esquema</div>
+                    <div className="text-[11px] text-blue-700">
+                      Planilla de ambientes conectados + bocas para cotizar en minutos
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight size={16} className="text-blue-400" />
+              </button>
+            )}
 
             {/* Cargar / Cambiar Plano de Fondo */}
             <button

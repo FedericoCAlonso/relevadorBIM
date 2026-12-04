@@ -23,6 +23,7 @@ import type { Space } from '../../models/architecture/Space';
 import { findEnclosedCycles } from '../../models/architecture/Space';
 import { translateSpace } from '../../models/architecture/SpaceMoveEngine';
 import { deleteSpaceFromProject } from '../../models/architecture/SpaceDeleteEngine';
+import { materializeSchematicIntoProject } from '../../models/surveying/SchematicBuilder';
 import { resizeSpaceOrthogonal as resizeSpaceOrthogonalHelper } from '../../models/architecture/SpaceOrthogonalResize';
 import { adjustOpeningOnWallResize } from '../../models/architecture/WallSnapEngine';
 import type { StructuralColumn, StructuralBeam } from '../../models/architecture/StructuralElement';
@@ -1204,6 +1205,30 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
         )
       });
       get().autoDetectSpaces();
+    },
+
+    applySchematicDrafts: ({ drafts, anchorOffset, generatePresumedConduits }) => {
+      const { project } = get();
+      const result = materializeSchematicIntoProject({
+        project,
+        levelId: project.activeLevelId,
+        drafts,
+        anchorOffset,
+        generatePresumedConduits
+      });
+      if (result.spacesCreated === 0 && result.outletsCreated === 0) {
+        return { spacesCreated: 0, outletsCreated: 0, conduitsCreated: 0 };
+      }
+      set({
+        project: result.project,
+        selectedEntity: null,
+        selectedEntities: []
+      });
+      return {
+        spacesCreated: result.spacesCreated,
+        outletsCreated: result.outletsCreated,
+        conduitsCreated: result.conduitsCreated
+      };
     },
 
     addDimensionLine: (dimension) =>

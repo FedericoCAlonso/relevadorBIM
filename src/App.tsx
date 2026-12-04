@@ -75,6 +75,9 @@ const WallElevationModal = lazy(() =>
 const CeilingPlanModal = lazy(() =>
   import('./views/components/architecture/CeilingPlanModal').then((m) => ({ default: m.CeilingPlanModal }))
 );
+const SchematicBuilderModal = lazy(() =>
+  import('./views/components/survey/SchematicBuilderModal').then((m) => ({ default: m.SchematicBuilderModal }))
+);
 const UnderlayCalibrationModal = lazy(() =>
   import('./views/components/underlay/UnderlayCalibrationModal').then((m) => ({ default: m.UnderlayCalibrationModal }))
 );
@@ -238,6 +241,7 @@ export function App() {
 
   const [isArchitectureLocked, setIsArchitectureLocked] = useState(false);
   const [showComputoModal, setShowComputoModal] = useState(false);
+  const [showSchematicBuilderModal, setShowSchematicBuilderModal] = useState(false);
   const [showMainMenu, setShowMainMenu] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
@@ -578,6 +582,7 @@ export function App() {
             onToggleConnectConduit={() => setIsConnectingConduit(!isConnectingConduit)}
             onOpenCircuits={() => setShowCircuitsModal(true)}
             onOpenElectricalReport={() => setShowElectricalReportModal(true)}
+            onOpenSchematicBuilder={() => setShowSchematicBuilderModal(true)}
             editingConduitRouteId={editingConduitRouteId}
             onStartEditingConduitRoute={startEditingConduitRoute}
             onFinishEditingConduitRoute={finishEditingConduitRoute}
@@ -1055,6 +1060,7 @@ export function App() {
           isConnectingConduit={isConnectingConduit}
           onToggleConnectConduit={() => setIsConnectingConduit(!isConnectingConduit)}
           onOpenCircuits={() => setShowCircuitsModal(true)}
+          onOpenSchematicBuilder={() => setShowSchematicBuilderModal(true)}
           pendingConduitStartId={pendingConduitStartId}
           pendingConduitWaypoints={pendingConduitWaypoints}
           onUndoConduitWaypoint={undoLastConduitWaypoint}
@@ -1122,6 +1128,13 @@ export function App() {
           <ComputoModal isOpen={showComputoModal} onClose={() => setShowComputoModal(false)} />
         )}
 
+        {showSchematicBuilderModal && (
+          <SchematicBuilderModal
+            isOpen={showSchematicBuilderModal}
+            onClose={() => setShowSchematicBuilderModal(false)}
+          />
+        )}
+
         {showMainMenu && (
           <MainMenuModal
             isOpen={showMainMenu}
@@ -1134,6 +1147,7 @@ export function App() {
             onOpenElectricalReport={() => setShowElectricalReportModal(true)}
             onOpenBatchSelect={() => setShowBatchSelectModal(true)}
             onOpenVoiceAssistant={() => voiceAssistant.setIsModalOpen(true)}
+            onOpenSchematicBuilder={() => setShowSchematicBuilderModal(true)}
             hasUnderlay={Boolean(activeUnderlay)}
             onLoadUnderlay={handleLoadUnderlayFile}
             onStartUnderlayCalibration={startUnderlayCalibration}

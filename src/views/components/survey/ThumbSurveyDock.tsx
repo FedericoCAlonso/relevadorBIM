@@ -73,6 +73,7 @@ interface ThumbSurveyDockProps {
   isConnectingConduit?: boolean;
   onToggleConnectConduit?: () => void;
   onOpenCircuits?: () => void;
+  onOpenSchematicBuilder?: () => void;
   // Control móvil unificado sin menús flotantes
   pendingConduitStartId?: string | null;
   pendingConduitWaypoints?: Array<{ x: number; y: number }>;
@@ -119,6 +120,7 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
   isConnectingConduit,
   onToggleConnectConduit,
   onOpenCircuits,
+  onOpenSchematicBuilder,
   pendingConduitStartId,
   pendingConduitWaypoints = [],
   onUndoConduitWaypoint,
@@ -1526,6 +1528,16 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
               <span className="font-mono text-slate-800 font-semibold truncate">{anchorLabel}</span>
             </div>
             <div className="flex items-center gap-1 overflow-x-auto scrollbar-none shrink-0 ml-1">
+              {onOpenSchematicBuilder && (
+                <button
+                  type="button"
+                  onClick={onOpenSchematicBuilder}
+                  className="px-2 py-0.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-lg text-[10px] font-bold flex items-center gap-0.5 transition-all cursor-pointer shrink-0"
+                  title="Armar esquema rápido de ambientes conectados desde planilla"
+                >
+                  <span>+ Esquema</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleQuickAddColumn}

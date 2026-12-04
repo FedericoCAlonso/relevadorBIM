@@ -38,6 +38,7 @@ interface DesktopSidebarProps {
   onToggleConnectConduit: () => void;
   onOpenCircuits?: () => void;
   onOpenElectricalReport?: () => void;
+  onOpenSchematicBuilder?: () => void;
   editingConduitRouteId?: string | null;
   onStartEditingConduitRoute?: (conduitId: string) => void;
   onFinishEditingConduitRoute?: () => void;
@@ -63,6 +64,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   onToggleConnectConduit,
   onOpenCircuits,
   onOpenElectricalReport,
+  onOpenSchematicBuilder,
   editingConduitRouteId,
   onStartEditingConduitRoute,
   onFinishEditingConduitRoute,
@@ -357,6 +359,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             selectedSpaceId={selectedEntity?.type === 'space' ? selectedEntity.id : null}
             onSelectSpace={(id) => setSelectedEntity({ type: 'space', id })}
             onAutoDetectSpaces={autoDetectSpaces}
+            onOpenSchematicBuilder={onOpenSchematicBuilder}
             onUpdateSpace={updateSpace}
             onResizeSpaceOrthogonal={resizeSpaceOrthogonal}
             onStartDrawingOverhang={onStartDrawingOverhang}
