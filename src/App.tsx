@@ -27,6 +27,7 @@ import { useDialogStore } from './viewmodels/useDialogStore';
 import { VoiceConfirmationToast } from './views/components/nlp/VoiceConfirmationToast';
 import { AppDialogHost } from './views/components/common/AppDialogHost';
 import { VerticalPortalInspectorPanel } from './views/components/architecture/VerticalPortalInspectorPanel';
+import { CONDUIT_ROUTING_PLANE_OPTIONS } from './config';
 
 // Code-splitting (React.lazy) de modales pesados para reducir el bundle inicial en obra
 const SpaceEditModal = lazy(() =>
@@ -655,11 +656,13 @@ export function App() {
                     value={sequence.routingPlane}
                     onChange={(e) => sequence.setRoutingPlane(e.target.value as ConduitRoutingPlane)}
                     className="bg-slate-800 border border-slate-600 rounded px-1.5 py-0.5 text-slate-200 text-[11px] focus:border-sky-500 focus:outline-none"
-                    title="Vía física de tendido de cañería (Norma AEA 90364-771)"
+                    title="Vía física de tendido de cañería"
                   >
-                    <option value="ceiling_slab">☁ Losa Techo</option>
-                    <option value="floor_slab">👣 Contrapiso</option>
-                    <option value="wall">🧱 Por Pared</option>
+                    {CONDUIT_ROUTING_PLANE_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.iconSymbol} {opt.label.split(' / ')[0]}
+                      </option>
+                    ))}
                   </select>
                 </div>
               )}

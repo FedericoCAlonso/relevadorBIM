@@ -132,7 +132,8 @@ export interface ConduitRoutingPlaneOption {
 export const CONDUIT_ROUTING_PLANE_OPTIONS: readonly ConduitRoutingPlaneOption[] = [
   { id: 'ceiling_slab', label: '☁ Losa Techo' },
   { id: 'floor_slab', label: '👣 Contrapiso' },
-  { id: 'wall', label: '🧱 En Pared' }
+  { id: 'wall', label: '🧱 En Pared' },
+  { id: 'underground', label: '⬇ Subterráneo' }
 ];
 
 export interface CircuitPreset {

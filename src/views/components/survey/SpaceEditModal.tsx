@@ -17,6 +17,8 @@ import {
   STANDARD_CEILING_HEIGHT_PRESETS,
   STANDARD_OVERHANG_DEPTH_PRESETS,
   SPACE_COVER_TYPE_OPTIONS,
+  SPACE_SCOPE_OPTIONS,
+  isSpaceCommon,
   calculateSpaceMetrics,
   computeCeilingProjection,
   type SpaceCoverType
@@ -221,7 +223,33 @@ export const SpaceEditModal: React.FC<SpaceEditModalProps> = ({
 
         {/* Tipo de Recinto y Cubierta */}
         <div className="space-y-1.5 pt-2 border-t border-slate-100">
-          <label className="block text-xs font-bold text-slate-700">TIPO DE CUBIERTA (REGLAMENTO AEA 771)</label>
+          <label className="block text-xs font-bold text-slate-700">ÁMBITO / USO DEL ESPACIO</label>
+          <div className="grid grid-cols-2 gap-2">
+            {SPACE_SCOPE_OPTIONS.map((opt) => {
+              const isSelected = (isSpaceCommon(space) ? 'comun' : 'privado') === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => updateSpace(space.id, { scope: opt.id })}
+                  className={`p-2 rounded-xl text-left border transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="font-bold text-xs block">{opt.shortLabel}</span>
+                  <span className={`text-[10px] leading-tight line-clamp-1 ${isSelected ? 'text-slate-300' : 'text-slate-500'}`}>
+                    {opt.description}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-1.5 pt-2 border-t border-slate-100">
+          <label className="block text-xs font-bold text-slate-700">TIPO DE CUBIERTA</label>
           <div className="grid grid-cols-2 gap-2">
             {SPACE_COVER_TYPE_OPTIONS.map((opt) => {
               const isSelected = resolvedCoverType === opt.id;

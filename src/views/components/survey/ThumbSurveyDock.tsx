@@ -164,6 +164,7 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
     updateColumn,
     addColumn,
     addBeam,
+    addExteriorZone,
     addVerticalPortal,
     updateVerticalPortal,
     deleteVerticalPortal
@@ -1461,6 +1462,14 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
                 title="Insertar pleno / montante técnica"
               >
                 + Pleno
+              </button>
+              <button
+                type="button"
+                onClick={() => addExteriorZone()}
+                className="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-800 border border-emerald-200 rounded-lg text-[10px] font-bold transition-all cursor-pointer shrink-0"
+                title="Insertar patio / jardín exterior común con límites virtuales"
+              >
+                + Patio
               </button>
             </div>
           </div>

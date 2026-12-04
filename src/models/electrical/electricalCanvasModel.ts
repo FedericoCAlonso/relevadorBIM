@@ -144,7 +144,8 @@ export function computeConduitCanvasPath(params: {
   if (dist < 1) return null;
 
   const routingPlane = conduit.routingPlane || 'wall';
-  const isSlabOrFloor = routingPlane === 'ceiling_slab' || routingPlane === 'floor_slab';
+  const isSlabOrFloor =
+    routingPlane === 'ceiling_slab' || routingPlane === 'floor_slab' || routingPlane === 'underground';
   const isSchematicArc = conduit.routingMode === 'schematic_arc';
   const waypointsPx = conduit.waypoints?.map((wp) => ({ x: wp.x * zoom, y: wp.y * zoom }));
 
@@ -198,7 +199,8 @@ export interface ConduitVisualSpec {
 const PLANE_GLYPHS: Record<ConduitRoutingPlane, string> = {
   ceiling_slab: '☁',
   floor_slab: '👣',
-  wall: '🧱'
+  wall: '🧱',
+  underground: '⬇'
 };
 
 /** Estilo de trazo, glifo de vía de tendido y rótulo de una canalización en planta. */
@@ -219,13 +221,16 @@ export function resolveConduitVisualSpec(
     : isTray
     ? S.conduitWidthTray
     : S.conduitWidthDefault;
-  const strokeDasharray = isCorrugated
-    ? S.conduitDashCorrugated
-    : isTray
-    ? S.conduitDashTray
-    : 'none';
-
   const routingPlane = conduit.routingPlane || 'wall';
+  const strokeDasharray =
+    routingPlane === 'underground'
+      ? S.conduitDashUnderground
+      : isCorrugated
+      ? S.conduitDashCorrugated
+      : isTray
+      ? S.conduitDashTray
+      : 'none';
+
   const planeGlyph = PLANE_GLYPHS[routingPlane];
   const labelText = circ
     ? `${circ.name.split(' ')[0]} · Ø${conduit.diameterMM}mm`

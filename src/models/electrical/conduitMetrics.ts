@@ -15,7 +15,7 @@ import type {
 import type { Level } from '../architecture/Level';
 import { routeLengthBreakdown } from '../architecture/conduitElevationRoute';
 import { AEA_CALCULATION_CONSTANTS, calculateConduitUsefulArea } from './electricalStandards';
-import { ARCHITECTURAL_SPACE_CONFIG } from '../../config';
+import { ARCHITECTURAL_SPACE_CONFIG, DEFAULT_UNDERGROUND_DEPTH_M } from '../../config';
 
 export { calculateConduitUsefulArea };
 
@@ -42,6 +42,7 @@ export function getConduitLengthBreakdown(params: {
   isOrthogonalRouting?: boolean;
   routingPlane?: ConduitRoutingPlane;
   ceilingHeightM?: number;
+  undergroundDepthM?: number;
   waypoints?: ConduitWaypoint[];
   elevationRoute?: ConduitElevationRoute;
   additionalLengthM?: number;
@@ -53,6 +54,7 @@ export function getConduitLengthBreakdown(params: {
     isOrthogonalRouting = true,
     routingPlane = 'wall',
     ceilingHeightM = ARCHITECTURAL_SPACE_CONFIG.DEFAULT_CEILING_HEIGHT_M,
+    undergroundDepthM = DEFAULT_UNDERGROUND_DEPTH_M,
     waypoints = [],
     elevationRoute,
     additionalLengthM = 0
@@ -80,20 +82,23 @@ export function getConduitLengthBreakdown(params: {
       const segDx = Math.abs(allPoints[i + 1].x - allPoints[i].x);
       const segDy = Math.abs(allPoints[i + 1].y - allPoints[i].y);
 
-      if (routingPlane === 'ceiling_slab' || routingPlane === 'floor_slab') {
+      if (routingPlane === 'ceiling_slab' || routingPlane === 'floor_slab' || routingPlane === 'underground') {
         distPlantaHorizontal += Math.hypot(segDx, segDy);
       } else {
         distPlantaHorizontal += isOrthogonalRouting ? segDx + segDy : Math.hypot(segDx, segDy);
       }
     }
 
-    // 2. Desniveles verticales locales (subidas y bajadas por pared)
+    // 2. Desniveles verticales locales (subidas y bajadas por pared / zanja subterránea)
     if (routingPlane === 'ceiling_slab') {
       const subidaOrigen = Math.max(0, ceilingHeightM - fromElement.heightZ);
       const bajadaDestino = Math.max(0, ceilingHeightM - toElement.heightZ);
       dzLocal = subidaOrigen + bajadaDestino;
     } else if (routingPlane === 'floor_slab') {
       dzLocal = Math.max(0, fromElement.heightZ) + Math.max(0, toElement.heightZ);
+    } else if (routingPlane === 'underground') {
+      const trenchDepth = Math.max(0, undergroundDepthM);
+      dzLocal = (Math.max(0, fromElement.heightZ) + trenchDepth) + (Math.max(0, toElement.heightZ) + trenchDepth);
     } else {
       const sameWall =
         Boolean(fromElement.wallId) &&
@@ -151,6 +156,7 @@ export function calculateConduitRealLength(params: {
   isOrthogonalRouting?: boolean;
   routingPlane?: ConduitRoutingPlane;
   ceilingHeightM?: number;
+  undergroundDepthM?: number;
   waypoints?: ConduitWaypoint[];
   elevationRoute?: ConduitElevationRoute;
   additionalLengthM?: number;
@@ -196,7 +202,7 @@ export function resolveConduitCeilingHeightM(params: {
 export function resolveConduitEffectiveLengthM(params: {
   conduit: Pick<
     Conduit,
-    'manualLengthM' | 'additionalLengthM' | 'routingPlane' | 'waypoints' | 'elevationRoute'
+    'manualLengthM' | 'additionalLengthM' | 'routingPlane' | 'undergroundDepthM' | 'waypoints' | 'elevationRoute'
   >;
   fromElement: SpatialElectricalNode | null | undefined;
   toElement: SpatialElectricalNode | null | undefined;
@@ -235,6 +241,7 @@ export function resolveConduitEffectiveLengthM(params: {
     isOrthogonalRouting,
     routingPlane: conduit.routingPlane,
     ceilingHeightM: resolvedCeiling,
+    undergroundDepthM: conduit.undergroundDepthM,
     waypoints: conduit.waypoints,
     elevationRoute: conduit.elevationRoute,
     additionalLengthM: conduit.additionalLengthM
@@ -290,6 +297,20 @@ export function getConduitVerticalTransitions(
       toType: hasTo ? 'subida' : 'none',
       glyphTextFrom: hasFrom ? `▼ B. ${bajadaOrigen.toFixed(2)}m` : undefined,
       glyphTextTo: hasTo ? `▲ S. ${subidaDestino.toFixed(2)}m` : undefined
+    };
+  }
+
+  if (routingPlane === 'underground') {
+    const trenchDepth = DEFAULT_UNDERGROUND_DEPTH_M;
+    const bajadaOrigen = Math.max(0, fromHeightZ) + trenchDepth;
+    const subidaDestino = Math.max(0, toHeightZ) + trenchDepth;
+    return {
+      hasTransition: true,
+      dzLocal: Number((bajadaOrigen + subidaDestino).toFixed(2)),
+      fromType: 'bajada',
+      toType: 'subida',
+      glyphTextFrom: `▼ Zanja ${bajadaOrigen.toFixed(2)}m`,
+      glyphTextTo: `▲ Sube ${subidaDestino.toFixed(2)}m`
     };
   }
 

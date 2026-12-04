@@ -12,6 +12,7 @@ import {
   isSpaceShaft,
   isSpaceOpenAir,
   isSpaceSemiCovered,
+  isSpaceCommon,
   getSpaceCoverOption
 } from './Space';
 import { ARCHITECTURAL_SPACE_STYLES } from '../../config';
@@ -84,24 +85,25 @@ export function getSpaceInfoLabel(
 ): string {
   const area = `${areaM2.toFixed(2)} m²`;
   const title = SURFACE_KIND_TITLE[kind];
+  const scopePrefix = isSpaceCommon(space) ? 'COMÚN · ' : '';
 
-  if (kind === 'void' || kind === 'shaft') return `${area} · ${title}`;
+  if (kind === 'void' || kind === 'shaft') return `${scopePrefix}${area} · ${title}`;
 
   if (kind === 'open_air') {
     const factor = getSpaceCoverOption('descubierto').aeaAreaFactor;
-    return `${area} · ${title} · ${formatPercent(factor)} AEA)`;
+    return `${scopePrefix}${area} · ${title} · ${formatPercent(factor)} AEA)`;
   }
 
   if (kind === 'semi_covered') {
     const factor = getSpaceCoverOption('semicubierto').aeaAreaFactor;
     const pct = formatPercent(factor);
     if (projection?.isPartial) {
-      return `${area} · ${title} (Techado: ${projection.coveredAreaM2.toFixed(2)} m² · ${pct} AEA: ${(projection.coveredAreaM2 * factor).toFixed(2)} m² | Libre: ${projection.uncoveredAreaM2.toFixed(2)} m²)`;
+      return `${scopePrefix}${area} · ${title} (Techado: ${projection.coveredAreaM2.toFixed(2)} m² · ${pct} AEA: ${(projection.coveredAreaM2 * factor).toFixed(2)} m² | Libre: ${projection.uncoveredAreaM2.toFixed(2)} m²)`;
     }
-    return `${area} · ${title} · h: ${space.ceilingHeight.toFixed(2)}m (${pct} AEA: ${(areaM2 * factor).toFixed(2)} m²)`;
+    return `${scopePrefix}${area} · ${title} · h: ${space.ceilingHeight.toFixed(2)}m (${pct} AEA: ${(areaM2 * factor).toFixed(2)} m²)`;
   }
 
-  return `${area} · h: ${space.ceilingHeight.toFixed(2)}m`;
+  return `${scopePrefix}${area} · h: ${space.ceilingHeight.toFixed(2)}m`;
 }
 
 /** Caja envolvente axial de un polígono (para cruces diagonales de vacíos). */

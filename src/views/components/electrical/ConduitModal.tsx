@@ -10,7 +10,10 @@ import React, { useState } from 'react';
 import {
   DEFAULT_CONDUIT_DIAMETER_MM,
   CONDUCTOR_ROLE_OPTIONS,
-  CABLE_QUICK_SECTIONS
+  CABLE_QUICK_SECTIONS,
+  CONDUIT_ROUTING_PLANE_OPTIONS,
+  DEFAULT_UNDERGROUND_DEPTH_M,
+  UNDERGROUND_DEPTH_PRESETS_M
 } from '../../../config';
 import {
   getSpatialNodeDisplayName,
@@ -427,51 +430,76 @@ export const ConduitModal: React.FC<ConduitModalProps> = ({ conduit, isOpen, onC
             </div>
           </div>
 
-          {/* Vía Física de Tendido (Norma AEA 90364-771) */}
+          {/* Vía Física de Tendido */}
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
             <div className="flex items-center justify-between">
               <label className="font-bold text-slate-800 text-xs">
                 Vía de Tendido del Conducto:
               </label>
               <span className="text-[10px] text-slate-500 font-mono">
-                {conduit.routingPlane === 'ceiling_slab' ? '☁ Losa Techo' : conduit.routingPlane === 'floor_slab' ? '👣 Contrapiso' : '🧱 En Pared'}
+                {(() => {
+                  const planeOpt = CONDUIT_ROUTING_PLANE_OPTIONS.find(
+                    (o) => o.id === (conduit.routingPlane || 'wall')
+                  );
+                  return planeOpt ? `${planeOpt.iconSymbol} ${planeOpt.label}` : '🧱 Pared';
+                })()}
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              <button
-                type="button"
-                onClick={() => setConduitProperties(conduit.id, { routingPlane: 'ceiling_slab' })}
-                className={`p-2 rounded-xl text-xs font-bold border text-center transition-all ${
-                  (conduit.routingPlane || 'wall') === 'ceiling_slab'
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                ☁ Losa Techo
-              </button>
-              <button
-                type="button"
-                onClick={() => setConduitProperties(conduit.id, { routingPlane: 'floor_slab' })}
-                className={`p-2 rounded-xl text-xs font-bold border text-center transition-all ${
-                  conduit.routingPlane === 'floor_slab'
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                👣 Contrapiso
-              </button>
-              <button
-                type="button"
-                onClick={() => setConduitProperties(conduit.id, { routingPlane: 'wall' })}
-                className={`p-2 rounded-xl text-xs font-bold border text-center transition-all ${
-                  (conduit.routingPlane || 'wall') === 'wall'
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                🧱 En Pared
-              </button>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {CONDUIT_ROUTING_PLANE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() =>
+                    setConduitProperties(conduit.id, {
+                      routingPlane: opt.id,
+                      ...(opt.id === 'underground' && conduit.undergroundDepthM === undefined
+                        ? { undergroundDepthM: DEFAULT_UNDERGROUND_DEPTH_M }
+                        : {})
+                    })
+                  }
+                  className={`p-2 rounded-xl text-[11px] font-bold border text-center transition-all cursor-pointer ${
+                    (conduit.routingPlane || 'wall') === opt.id
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                  title={opt.description}
+                >
+                  {opt.iconSymbol} {opt.label.split(' / ')[0]}
+                </button>
+              ))}
             </div>
+
+            {conduit.routingPlane === 'underground' && (
+              <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-slate-700">Profundidad de zanja (m):</span>
+                  <span className="font-mono font-bold text-blue-700">
+                    {(conduit.undergroundDepthM ?? DEFAULT_UNDERGROUND_DEPTH_M).toFixed(2)} m
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {UNDERGROUND_DEPTH_PRESETS_M.map((depth) => {
+                    const activeDepth = conduit.undergroundDepthM ?? DEFAULT_UNDERGROUND_DEPTH_M;
+                    const isSelected = Math.abs(activeDepth - depth) < 0.01;
+                    return (
+                      <button
+                        key={depth}
+                        type="button"
+                        onClick={() => setConduitProperties(conduit.id, { undergroundDepthM: depth })}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                        }`}
+                      >
+                        {depth.toFixed(2)}m
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="flex items-center justify-between pt-1.5 text-[11px] text-slate-600 border-t border-slate-200">
               <span className="font-semibold">Geometría de trazado en plano:</span>
               <button
@@ -625,6 +653,8 @@ export const ConduitModal: React.FC<ConduitModalProps> = ({ conduit, isOpen, onC
                       ? '1. Losa (Diagonal)'
                       : conduit.routingPlane === 'floor_slab'
                       ? '1. Piso (Diagonal)'
+                      : conduit.routingPlane === 'underground'
+                      ? '1. Zanja (Horizontal)'
                       : '1. Pared (Ortogonal)'}
                   </span>
                   <strong className="text-slate-900">{conduitBreakdown.distPlantaHorizontal.toFixed(2)} m</strong>
@@ -638,6 +668,8 @@ export const ConduitModal: React.FC<ConduitModalProps> = ({ conduit, isOpen, onC
                       ? '2. Pared a Losa (Sub/Baj)'
                       : conduit.routingPlane === 'floor_slab'
                       ? '2. Pared a Piso (Baj/Sub)'
+                      : conduit.routingPlane === 'underground'
+                      ? '2. Bajada/Subida Zanja'
                       : '2. Desnivel Z (|Δh|)'}
                   </span>
                   <strong className="text-slate-900">{conduitBreakdown.dzLocal.toFixed(2)} m</strong>

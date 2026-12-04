@@ -178,18 +178,25 @@ export function placeElectricalElementInStore(
   const verticesMap = new Map(project.vertices.map((v) => [v.id, v]));
 
   const isCeiling = symbolId.includes('techo') || symbolId.includes('ventilador');
+  const isFreestandingFloor =
+    symbolId.includes('farola-jardin') ||
+    symbolId.includes('camara-piso') ||
+    symbolId.includes('motor-porton') ||
+    symbolId.includes('pilar-acometida');
   const isWall =
-    Boolean(snapInfo?.wallId) ||
-    symbolId.includes('enchufe') ||
-    symbolId.includes('toma') ||
-    symbolId.includes('interruptor') ||
-    symbolId.includes('llave') ||
-    symbolId.includes('tablero') ||
-    symbolId.includes('tp') ||
-    symbolId.includes('ts') ||
-    symbolId.includes('medidor') ||
-    symbolId.includes('caja-pase') ||
-    symbolId.includes('aplique');
+    !isFreestandingFloor &&
+    (Boolean(snapInfo?.wallId) ||
+      symbolId.includes('enchufe') ||
+      symbolId.includes('toma') ||
+      symbolId.includes('interruptor') ||
+      symbolId.includes('llave') ||
+      symbolId.includes('tablero') ||
+      symbolId.includes('tp') ||
+      symbolId.includes('ts') ||
+      symbolId.includes('medidor') ||
+      symbolId.includes('caja-pase') ||
+      symbolId.includes('aplique') ||
+      symbolId.includes('reflector'));
 
   let testPoint = { x: worldX, y: worldY };
   if (snapInfo?.wallId) {
@@ -224,10 +231,12 @@ export function placeElectricalElementInStore(
   const powerW =
     symbolId.includes('toma') || symbolId.includes('enchufe')
       ? AEA_CALCULATION_CONSTANTS.DEFAULT_POWER_TOMA_W
-      : symbolId.includes('techo')
+      : symbolId.includes('techo') || symbolId.includes('reflector')
       ? AEA_CALCULATION_CONSTANTS.DEFAULT_POWER_CENTRO_LUZ_W
-      : symbolId.includes('aplique')
+      : symbolId.includes('aplique') || symbolId.includes('farola-jardin')
       ? AEA_CALCULATION_CONSTANTS.DEFAULT_POWER_APLIQUE_W
+      : symbolId.includes('motor-porton')
+      ? 750
       : 0;
 
   const isPanel =
@@ -241,7 +250,15 @@ export function placeElectricalElementInStore(
       ? overrideHeightZ
       : isCeiling
       ? ceilingH
-      : isPanel
+      : symbolId.includes('camara-piso')
+      ? 0.0
+      : symbolId.includes('motor-porton')
+      ? 0.50
+      : symbolId.includes('farola-jardin')
+      ? 2.20
+      : symbolId.includes('reflector')
+      ? 2.60
+      : isPanel || symbolId.includes('pilar-acometida')
       ? 1.40
       : symbolId.includes('enchufe') || symbolId.includes('toma')
       ? 0.30

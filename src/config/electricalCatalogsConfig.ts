@@ -75,8 +75,17 @@ export const CONDUIT_ROUTING_PLANE_OPTIONS: readonly ConduitRoutingPlaneOption[]
     label: 'Pared / Mampostería',
     iconSymbol: '🧱',
     description: 'Tendido directo por la mampostería entre bocas'
+  },
+  {
+    id: 'underground',
+    label: 'Subterráneo / Zanja',
+    iconSymbol: '⬇',
+    description: 'Tendido enterrado en zanja exterior con bajadas y subidas'
   }
 ] as const;
+
+export const DEFAULT_UNDERGROUND_DEPTH_M = 0.70;
+export const UNDERGROUND_DEPTH_PRESETS_M: readonly number[] = [0.40, 0.60, 0.70, 0.80, 1.00] as const;
 
 export interface ConduitRoutingModeOption {
   readonly id: ConduitRoutingMode;

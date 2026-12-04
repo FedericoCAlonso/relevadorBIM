@@ -168,7 +168,7 @@ export interface ProjectMaterialCatalog {
   openingTypes?: OpeningTypeDefinition[];
 }
 
-export type ConduitRoutingPlane = 'ceiling_slab' | 'floor_slab' | 'wall';
+export type ConduitRoutingPlane = 'ceiling_slab' | 'floor_slab' | 'wall' | 'underground';
 
 export type LabelDisplayMode = 'full' | 'circuit_element' | 'element_only';
 
@@ -214,7 +214,8 @@ export interface Conduit {
   label?: string;           // Referencia o rótulo en plano (ej: "C1", "X1")
   defaultCableStandard?: CableStandard; // Norma de conductor principal
   routingMode?: ConduitRoutingMode; // Ruteo en escuadra ortogonal ('orthogonal') o arco unifilar ('schematic_arc')
-  routingPlane?: ConduitRoutingPlane; // Vía de tendido: 'ceiling_slab' (losa techo), 'floor_slab' (contrapiso), 'wall' (pared)
+  routingPlane?: ConduitRoutingPlane; // Vía de tendido: 'ceiling_slab' (losa techo), 'floor_slab' (contrapiso), 'wall' (pared), 'underground' (subterráneo/zanja)
+  undergroundDepthM?: number; // Profundidad de zanja en metros para tendido subterráneo (default: 0.70 m)
   waypoints?: ConduitWaypoint[]; // Puntos intermedios 2D/3D
   elevationRoute?: ConduitElevationRoute; // Traza explícita en alzado de muro
   isRiserTerminal?: boolean; // Termina en montante vertical / pase de losa

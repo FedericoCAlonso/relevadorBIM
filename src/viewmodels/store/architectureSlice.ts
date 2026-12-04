@@ -16,7 +16,7 @@ import {
   getWallSideOffsets,
   calculateVisibleFaceCompensation
 } from '../../models/architecture/Wall';
-import { ARCHITECTURAL_WALL_CONFIG } from '../../config/architecturalConfig';
+import { ARCHITECTURAL_WALL_CONFIG, EXTERIOR_ZONE_PRESETS } from '../../config/architecturalConfig';
 import { CAD_SNAP_CONFIG } from '../../config/appCadConfig';
 import type { Opening } from '../../models/architecture/Opening';
 import type { Space } from '../../models/architecture/Space';
@@ -1109,6 +1109,88 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
         project: translateSpace({ spaceId, delta, project: state.project })
       }));
       get().autoDetectSpaces();
+    },
+
+    addExteriorZone: (params) => {
+      const { project } = get();
+      const preset = EXTERIOR_ZONE_PRESETS[0];
+      const levelId = project.activeLevelId;
+      const widthM = Math.max(0.5, params?.widthM ?? preset.widthM);
+      const lengthM = Math.max(0.5, params?.lengthM ?? preset.lengthM);
+      const wallType = params?.boundaryWallType ?? preset.boundaryWallType;
+      const scope = params?.scope ?? preset.scope;
+      const category = params?.category ?? preset.category;
+
+      // Posicionar junto al borde libre si no se pasa origen explícito
+      let originX = params?.originX;
+      let originY = params?.originY;
+      if (originX === undefined || originY === undefined) {
+        const levelWalls = project.walls.filter((w) => w.levelId === levelId);
+        const usedIds = new Set<string>();
+        levelWalls.forEach((w) => {
+          usedIds.add(w.startVertexId);
+          usedIds.add(w.endVertexId);
+        });
+        const levelVerts = project.vertices.filter((v) => usedIds.has(v.id));
+        if (levelVerts.length > 0) {
+          const maxX = Math.max(...levelVerts.map((v) => v.x));
+          const minY = Math.min(...levelVerts.map((v) => v.y));
+          originX = Number((maxX + 1.0).toFixed(3));
+          originY = Number(minY.toFixed(3));
+        } else {
+          originX = 0;
+          originY = 0;
+        }
+      }
+
+      const v1: WallVertex = { id: generateUniqueId('v'), x: originX, y: originY };
+      const v2: WallVertex = { id: generateUniqueId('v'), x: Number((originX + widthM).toFixed(3)), y: originY };
+      const v3: WallVertex = { id: generateUniqueId('v'), x: Number((originX + widthM).toFixed(3)), y: Number((originY + lengthM).toFixed(3)) };
+      const v4: WallVertex = { id: generateUniqueId('v'), x: originX, y: Number((originY + lengthM).toFixed(3)) };
+
+      const wallHeight =
+        wallType === 'railing'
+          ? ARCHITECTURAL_WALL_CONFIG.DEFAULT_RAILING_HEIGHT_M
+          : wallType === 'low_wall'
+          ? ARCHITECTURAL_WALL_CONFIG.DEFAULT_LOW_WALL_HEIGHT_M
+          : ARCHITECTURAL_WALL_CONFIG.DEFAULT_HEIGHT_M;
+      const wallThickness = wallType === 'separator' ? 0.05 : ARCHITECTURAL_WALL_CONFIG.DEFAULT_THICKNESS_M;
+
+      const w1: Wall = { id: generateUniqueId('w'), levelId, startVertexId: v1.id, endVertexId: v2.id, thickness: wallThickness, height: wallHeight, wallType, justification: 'center' };
+      const w2: Wall = { id: generateUniqueId('w'), levelId, startVertexId: v2.id, endVertexId: v3.id, thickness: wallThickness, height: wallHeight, wallType, justification: 'center' };
+      const w3: Wall = { id: generateUniqueId('w'), levelId, startVertexId: v3.id, endVertexId: v4.id, thickness: wallThickness, height: wallHeight, wallType, justification: 'center' };
+      const w4: Wall = { id: generateUniqueId('w'), levelId, startVertexId: v4.id, endVertexId: v1.id, thickness: wallThickness, height: wallHeight, wallType, justification: 'center' };
+
+      const existingCount = project.spaces.filter((s) => s.levelId === levelId && s.coverType === 'descubierto').length;
+      const baseName = params?.name || preset.defaultName;
+      const spaceName = existingCount > 0 && !params?.name ? `${baseName} ${existingCount + 1}` : baseName;
+      const spaceId = generateUniqueId('space');
+
+      const newSpace: Space = {
+        id: spaceId,
+        name: spaceName,
+        category,
+        scope,
+        levelId,
+        ceilingHeight: 2.7,
+        floorElevation: 0.0,
+        coverType: 'descubierto',
+        boundaryVertexIds: [v1.id, v2.id, v3.id, v4.id],
+        wallIds: [w1.id, w2.id, w3.id, w4.id]
+      };
+
+      set((state) => ({
+        project: {
+          ...state.project,
+          vertices: [...state.project.vertices, v1, v2, v3, v4],
+          walls: [...state.project.walls, w1, w2, w3, w4],
+          spaces: [...state.project.spaces, newSpace],
+          meta: { ...state.project.meta, updatedAt: Date.now() }
+        },
+        selectedEntity: { type: 'space', id: spaceId }
+      }));
+
+      return spaceId;
     },
 
     deleteSpace: (spaceId) => {

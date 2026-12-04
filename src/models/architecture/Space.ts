@@ -11,7 +11,14 @@
 
 import type { Vector2D, WallVertex } from './Wall';
 import type { CeilingMaterialType } from './ceilingPlan';
-import { SPACE_COVER_TYPE_OPTIONS, type SpaceCoverTypeOption } from '../../config/architecturalConfig';
+import {
+  SPACE_COVER_TYPE_OPTIONS,
+  SPACE_SCOPE_OPTIONS,
+  EXTERIOR_ZONE_PRESETS,
+  type SpaceCoverTypeOption,
+  type SpaceScopeOption,
+  type ExteriorZonePreset
+} from '../../config/architecturalConfig';
 import {
   calculatePolygonArea,
   calculatePolygonPerimeter,
@@ -45,7 +52,15 @@ export type SpaceCategory =
   | 'aire_luz'
   | 'pleno'
   | 'exterior'
+  | 'jardin'
+  | 'patio'
+  | 'terraza'
+  | 'palier'
+  | 'hall_comun'
+  | 'sala_maquinas'
   | 'otro';
+
+export type SpaceScope = 'privado' | 'comun';
 
 export type SpaceCoverType = 'cubierto' | 'semicubierto' | 'descubierto' | 'vacio';
 
@@ -64,6 +79,7 @@ export interface Space {
   id: string;
   name: string;                // Ej: "Living Comedor", "Patio de Aire y Luz", "Pleno Técnico"
   category: SpaceCategory;
+  scope?: SpaceScope;          // Ámbito de uso: 'privado' (unidad funcional) o 'comun' (consorcio / PH)
   levelId: string;             // Nivel/planta al que pertenece
   ceilingHeight: number;       // Altura libre piso-cielorraso en metros (default: 2.70)
   floorElevation: number;      // Desnivel del piso respecto al nivel de planta (default: 0.00)
@@ -83,11 +99,18 @@ export const ROOM_NAME_SUGGESTIONS: readonly string[] = [
   'Baño',
   'Lavadero',
   'Pasillo',
+  'Palier',
+  'Hall Común',
   'Balcón',
   'Quincho',
   'Galería',
+  'Patio',
+  'Patio Común',
+  'Jardín',
+  'Jardín Común',
   'Patio Aire y Luz',
   'Pleno Técnico',
+  'Sala de Máquinas',
   'Terraza',
   'Cochera'
 ];
@@ -96,8 +119,8 @@ export const STANDARD_CEILING_HEIGHT_PRESETS: readonly number[] = [2.40, 2.60, 2
 
 export const STANDARD_OVERHANG_DEPTH_PRESETS: readonly number[] = [1.00, 1.50, 2.00, 2.50];
 
-export { SPACE_COVER_TYPE_OPTIONS };
-export type { SpaceCoverTypeOption };
+export { SPACE_COVER_TYPE_OPTIONS, SPACE_SCOPE_OPTIONS, EXTERIOR_ZONE_PRESETS };
+export type { SpaceCoverTypeOption, SpaceScopeOption, ExteriorZonePreset };
 
 export function getSpaceCoverOption(coverType?: SpaceCoverType): SpaceCoverTypeOption {
   const match = SPACE_COVER_TYPE_OPTIONS.find((opt) => opt.id === coverType);
@@ -115,13 +138,28 @@ export function isSpaceVoid(space: Space): boolean {
 }
 
 /**
- * Retorna true si el espacio está a cielo abierto (patio descubierto, terraza descubierta).
+ * Retorna true si el espacio está a cielo abierto (patio descubierto, jardín, terraza descubierta).
  */
 export function isSpaceOpenAir(space: Space): boolean {
   if (space.coverType) {
     return space.coverType === 'descubierto';
   }
-  return space.category === 'exterior';
+  return (
+    space.category === 'exterior' ||
+    space.category === 'jardin' ||
+    space.category === 'patio' ||
+    space.category === 'terraza'
+  );
+}
+
+/**
+ * Retorna true si el ambiente corresponde a un espacio común (consorcio / PH / servicios generales).
+ */
+export function isSpaceCommon(space: Space): boolean {
+  if (space.scope) {
+    return space.scope === 'comun';
+  }
+  return space.category === 'palier' || space.category === 'hall_comun' || space.category === 'sala_maquinas';
 }
 
 /**

@@ -8,7 +8,7 @@
 
 import type { BuildingProject } from '../models/architecture/BuildingProject';
 import type { SpatialElectricalNode } from '../models/electrical/ElectricalModel';
-import { resolveSpacePolygon, calculatePolygonArea, calculatePolygonCentroid } from '../models/architecture/Space';
+import { resolveSpacePolygon, calculatePolygonArea, calculatePolygonCentroid, isSpaceCommon } from '../models/architecture/Space';
 import {
   getVerticalPortalPolygon,
   computeStairsRenderGeometry,
@@ -157,7 +157,7 @@ export function exportProjectToDxf(project: BuildingProject): string {
     add(20, -centroid.y);
     add(30, zLevel);
     add(40, 0.25); // Altura de texto en metros
-    add(1, `${space.name} (${area.toFixed(1)} m2)`);
+    add(1, `${space.name}${isSpaceCommon(space) ? ' [COMUN]' : ''} (${area.toFixed(1)} m2)`);
   }
 
   // B2. Exportar Portales Verticales (Escaleras, Ascensores, Plenos) en capa ARQ_CIRCULACION_VERT

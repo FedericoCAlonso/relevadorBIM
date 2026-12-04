@@ -6,7 +6,7 @@
  */
 
 import type { OpeningType, OpeningSwing } from '../models/architecture/Opening';
-import type { SpaceCoverType, SpaceCategory } from '../models/architecture/Space';
+import type { SpaceCoverType, SpaceCategory, SpaceScope } from '../models/architecture/Space';
 import type { WallType, WallJustification } from '../models/architecture/Wall';
 
 export const ARCHITECTURAL_WALL_CONFIG = {
@@ -198,5 +198,71 @@ export const SPACE_COVER_TYPE_OPTIONS: readonly SpaceCoverTypeOption[] = [
     defaultIP: 'IP20',
     aeaAreaFactor: 0.0,
     description: 'Hueco de losa o patio de aire y luz. 0% computable.'
+  }
+] as const;
+
+export interface SpaceScopeOption {
+  readonly id: SpaceScope;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly description: string;
+}
+
+export const SPACE_SCOPE_OPTIONS: readonly SpaceScopeOption[] = [
+  {
+    id: 'privado',
+    label: 'Privado (Unidad Funcional)',
+    shortLabel: 'Privado',
+    description: 'Ambiente de uso exclusivo de la vivienda o unidad funcional.'
+  },
+  {
+    id: 'comun',
+    label: 'Común (Consorcio / PH)',
+    shortLabel: 'Común',
+    description: 'Espacio compartido: patio común, jardín, palier, hall o servicios generales.'
+  }
+] as const;
+
+export interface ExteriorZonePreset {
+  readonly id: string;
+  readonly label: string;
+  readonly defaultName: string;
+  readonly category: SpaceCategory;
+  readonly scope: SpaceScope;
+  readonly boundaryWallType: WallType;
+  readonly widthM: number;
+  readonly lengthM: number;
+}
+
+export const EXTERIOR_ZONE_PRESETS: readonly ExteriorZonePreset[] = [
+  {
+    id: 'patio_comun',
+    label: 'Patio / Jardín Común',
+    defaultName: 'Patio Común',
+    category: 'jardin',
+    scope: 'comun',
+    boundaryWallType: 'separator',
+    widthM: 5.0,
+    lengthM: 4.0
+  },
+  {
+    id: 'jardin_privado',
+    label: 'Jardín / Fondo Privado',
+    defaultName: 'Jardín',
+    category: 'jardin',
+    scope: 'privado',
+    boundaryWallType: 'separator',
+    widthM: 4.0,
+    lengthM: 3.5
+  },
+  {
+    id: 'patio_reja',
+    label: 'Retiro / Patio con Reja',
+    defaultName: 'Patio Frente',
+    category: 'patio',
+    scope: 'comun',
+    boundaryWallType: 'railing',
+    widthM: 4.0,
+    lengthM: 2.5
   }
 ] as const;

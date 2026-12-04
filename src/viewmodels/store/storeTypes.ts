@@ -13,9 +13,9 @@ import type {
   ElectricalCalculationSettings,
   CircuitCalculationOverride
 } from '../../models/architecture/BuildingProject';
-import type { Wall, Vector2D, WallJustification } from '../../models/architecture/Wall';
+import type { Wall, Vector2D, WallJustification, WallType } from '../../models/architecture/Wall';
 import type { Opening, OpeningType, OpeningSwing } from '../../models/architecture/Opening';
-import type { Space } from '../../models/architecture/Space';
+import type { Space, SpaceCategory, SpaceScope } from '../../models/architecture/Space';
 import type {
   ElectricalElement,
   Conduit,
@@ -233,6 +233,16 @@ export interface ArchitectureSlice {
     direction?: 'positive' | 'negative' | 'center';
   }) => void;
   autoDetectSpaces: () => void;
+  addExteriorZone: (params?: {
+    originX?: number;
+    originY?: number;
+    widthM?: number;
+    lengthM?: number;
+    name?: string;
+    category?: SpaceCategory;
+    scope?: SpaceScope;
+    boundaryWallType?: WallType;
+  }) => string;
   moveSpace: (spaceId: string, delta: Vector2D) => void;
   deleteSpace: (spaceId: string) => void;
 

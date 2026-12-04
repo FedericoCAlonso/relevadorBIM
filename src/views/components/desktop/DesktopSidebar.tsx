@@ -17,6 +17,7 @@ import { WallSurveyPanel } from './sidebar/WallSurveyPanel';
 import { StructuralInspectorPanel } from './sidebar/StructuralInspectorPanel';
 import { VerticalPortalInspectorPanel } from '../architecture/VerticalPortalInspectorPanel';
 import { createDefaultVerticalPortal, type VerticalPortalType } from '../../../models/architecture/VerticalPortal';
+import { EXTERIOR_ZONE_PRESETS } from '../../../models/architecture/Space';
 import { OpeningInspectorPanel } from './sidebar/OpeningInspectorPanel';
 import { WallInspectorPanel } from './sidebar/WallInspectorPanel';
 import { BulkWallEditPanel } from '../architecture/BulkWallEditPanel';
@@ -101,6 +102,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
     updateSpace,
     resizeSpaceOrthogonal,
     autoDetectSpaces,
+    addExteriorZone,
     addColumn,
     updateColumn,
     deleteColumn,
@@ -360,6 +362,17 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             onStartDrawingOverhang={onStartDrawingOverhang}
             onStartMovingSpace={onStartMovingSpace}
             onDeleteSpace={deleteSpace}
+            onAddExteriorZone={(presetId) => {
+              const preset = EXTERIOR_ZONE_PRESETS.find((p) => p.id === presetId) ?? EXTERIOR_ZONE_PRESETS[0];
+              addExteriorZone({
+                name: preset.defaultName,
+                category: preset.category,
+                scope: preset.scope,
+                boundaryWallType: preset.boundaryWallType,
+                widthM: preset.widthM,
+                lengthM: preset.lengthM
+              });
+            }}
           />
         )}
 

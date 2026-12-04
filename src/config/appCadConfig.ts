@@ -209,6 +209,7 @@ export const CAD_ELECTRICAL_STYLES = {
   conduitWidthDefault: 2.2,
   conduitDashCorrugated: '6 3',
   conduitDashTray: '5 2',
+  conduitDashUnderground: '10 4 2 4',
   conduitArcCurveFactor: 0.18,
   conduitArcMaxOffsetPx: 28,
   conduitFilletMinPx: 8,

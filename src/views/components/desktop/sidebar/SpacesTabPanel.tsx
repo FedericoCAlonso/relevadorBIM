@@ -29,8 +29,11 @@ import type { Space } from '../../../../models/architecture/Space';
 import {
   isSpaceOpenAir,
   isSpaceSemiCovered,
+  isSpaceCommon,
   calculateSpaceMetrics,
   SPACE_COVER_TYPE_OPTIONS,
+  SPACE_SCOPE_OPTIONS,
+  EXTERIOR_ZONE_PRESETS,
   getSpaceCoverOption,
   ROOM_NAME_SUGGESTIONS,
   STANDARD_CEILING_HEIGHT_PRESETS
@@ -65,6 +68,7 @@ export interface SpacesTabPanelProps {
   onStartDrawingOverhang?: (spaceId: string) => void;
   onStartMovingSpace?: (spaceId: string, initialAnchorPreset?: SpaceAnchorPreset) => void;
   onDeleteSpace?: (spaceId: string) => void;
+  onAddExteriorZone?: (presetId?: string) => void;
 }
 
 export const SpacesTabPanel: React.FC<SpacesTabPanelProps> = React.memo(
@@ -79,7 +83,8 @@ export const SpacesTabPanel: React.FC<SpacesTabPanelProps> = React.memo(
     onResizeSpaceOrthogonal,
     onStartDrawingOverhang,
     onStartMovingSpace,
-    onDeleteSpace
+    onDeleteSpace,
+    onAddExteriorZone
   }) => {
     const limitSurfaceBreakdown = calculateProjectLimitSurface(
       activeLevelSpaces as Space[],
@@ -126,6 +131,27 @@ export const SpacesTabPanel: React.FC<SpacesTabPanelProps> = React.memo(
               <span>Cub: {limitSurfaceBreakdown.coveredAreaM2} m²</span>
               <span>Semicub: {limitSurfaceBreakdown.semiCoveredAreaM2} m² (50%)</span>
               <span>Descub: {limitSurfaceBreakdown.openAreaM2} m²</span>
+            </div>
+          </div>
+        )}
+
+        {onAddExteriorZone && (
+          <div className="p-2.5 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-1.5">
+            <span className="text-[10px] font-bold text-amber-900 uppercase tracking-wider block">
+              + Zona Exterior / Espacio Común
+            </span>
+            <div className="flex flex-wrap gap-1">
+              {EXTERIOR_ZONE_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => onAddExteriorZone(preset.id)}
+                  className="px-2 py-1 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-[10px] font-bold transition-colors cursor-pointer"
+                  title={`${preset.label} (${preset.widthM}×${preset.lengthM}m)`}
+                >
+                  + {preset.label}
+                </button>
+              ))}
             </div>
           </div>
         )}
@@ -253,6 +279,31 @@ export const SpacesTabPanel: React.FC<SpacesTabPanelProps> = React.memo(
                     onResizeSpaceOrthogonal={onResizeSpaceOrthogonal}
                   />
                 )}
+
+                {/* Ámbito de uso: Privado vs Común (PH / Consorcio) */}
+                <div className="space-y-1 pt-1 border-t border-slate-200/80">
+                  <label className="text-[10px] font-bold text-slate-500 block">ÁMBITO / USO</label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {SPACE_SCOPE_OPTIONS.map((opt) => {
+                      const isScopeSelected = (isSpaceCommon(space) ? 'comun' : 'privado') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => onUpdateSpace(space.id, { scope: opt.id })}
+                          className={`px-2 py-1 rounded-xl text-[11px] border transition-colors cursor-pointer font-semibold ${
+                            isScopeSelected
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                          }`}
+                          title={opt.description}
+                        >
+                          {opt.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
                 <div className="space-y-1.5 pt-1 border-t border-slate-200/80">
                   <div className="flex items-center justify-between">
