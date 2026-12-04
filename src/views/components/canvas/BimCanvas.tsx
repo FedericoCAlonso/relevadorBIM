@@ -279,6 +279,11 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
     [project.walls, project.activeLevelId]
   );
 
+  const movingSpace = useMemo(
+    () => (isMovingSpace && movingSpaceId ? project.spaces.find((s) => s.id === movingSpaceId) ?? null : null),
+    [isMovingSpace, movingSpaceId, project.spaces]
+  );
+
   // Hook de ViewModel para Viewport, Gestos Táctiles/Mouse, Snap en Hover y Emplazamiento
   const {
     zoom,
@@ -290,6 +295,8 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
     isSnappedToPatternMatch,
     samplingStartWorldPos,
     isStencilSnapped,
+    isSpaceMoveSnapped,
+    spaceMoveSnapGuides,
     activeWaypointDragRef,
     activeNodeDragRef,
     isDraggingObjectRef,
@@ -329,6 +336,8 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
     isDrawingOverhang,
     onOverhangCanvasClick,
     isMovingSpace,
+    movingSpace,
+    movingBasePoint,
     onMoveSpaceCanvasClick,
     isPickingRelativeRef: relativeRefActive,
     onRelativeRefCanvasClick: (worldX, worldY) => pickRelativeRefAnchor({ x: worldX, y: worldY }),
@@ -481,10 +490,6 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
     []
   );
 
-  const movingSpace = useMemo(
-    () => (isMovingSpace && movingSpaceId ? project.spaces.find((s) => s.id === movingSpaceId) ?? null : null),
-    [isMovingSpace, movingSpaceId, project.spaces]
-  );
   const pendingConduitStartNode = useMemo(
     () => (pendingConduitStartId ? elementsMap.get(pendingConduitStartId) ?? null : null),
     [pendingConduitStartId, elementsMap]
@@ -789,6 +794,8 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
             isMovingSpace={isMovingSpace}
             movingSpace={movingSpace}
             movingBasePoint={movingBasePoint}
+            isSpaceMoveSnapped={isSpaceMoveSnapped}
+            spaceMoveSnapGuides={spaceMoveSnapGuides}
             verticesMap={verticesMap}
             isCalibratingUnderlay={isCalibratingUnderlay}
             calibrationP1={calibrationP1}

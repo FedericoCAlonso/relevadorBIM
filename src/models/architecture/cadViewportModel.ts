@@ -15,6 +15,10 @@ import { calculateWallSnap } from './Wall';
 import type { Space } from './Space';
 import { resolveSpacePolygon, calculatePolygonCentroid } from './Space';
 import type { DetectedPatternMatch } from '../underlay/PatternDetector';
+import {
+  resolveInteractiveSpaceMoveSnap,
+  type SpaceMoveSnapGuide
+} from './SpaceMoveSnap';
 
 export interface ViewportTransform {
   zoom: number;
@@ -56,6 +60,8 @@ export interface CanvasHoverSnapInput {
     toleranceMeters?: number
   ) => { snappedPos: { x: number; y: number }; isSnapped: boolean };
   isMovingSpace: boolean;
+  movingSpace?: Space | null;
+  movingBasePoint?: { x: number; y: number } | null;
 }
 
 export interface CanvasHoverSnapResult {
@@ -65,6 +71,8 @@ export interface CanvasHoverSnapResult {
   isSnappedToCenter: boolean;
   isSnappedToPatternMatch: boolean;
   isStencilSnapped: boolean;
+  isSpaceMoveSnapped: boolean;
+  spaceMoveSnapGuides: SpaceMoveSnapGuide[];
 }
 
 /**
@@ -241,6 +249,8 @@ export function resolveCanvasHoverSnap(input: CanvasHoverSnapInput): CanvasHover
   let snappedCenter = false;
   let snappedPattern = false;
   let isStencilSnapped = false;
+  let isSpaceMoveSnapped = false;
+  let spaceMoveSnapGuides: SpaceMoveSnapGuide[] = [];
 
   const {
     selectedSymbolId,
@@ -255,7 +265,9 @@ export function resolveCanvasHoverSnap(input: CanvasHoverSnapInput): CanvasHover
     isSamplingPattern,
     positiveExemplarsCount,
     getStencilSnapPoint,
-    isMovingSpace
+    isMovingSpace,
+    movingSpace,
+    movingBasePoint
   } = input;
 
   if (selectedSymbolId && snapAllowed) {
@@ -343,54 +355,72 @@ export function resolveCanvasHoverSnap(input: CanvasHoverSnapInput): CanvasHover
     }
   }
 
-  // Snap magnético a vértices/esquinas y ejes de muros del nivel activo al mover un ambiente
+  // Snap magnético rígido pared-a-pared y esquina-a-esquina al mover un ambiente
   if (isMovingSpace && snapAllowed) {
-    const activeVertexIds = new Set<string>();
-    for (const w of activeLevelWalls) {
-      activeVertexIds.add(w.startVertexId);
-      activeVertexIds.add(w.endVertexId);
-    }
-    const candidateVertices =
-      activeVertexIds.size > 0
-        ? allVertices.filter((v) => activeVertexIds.has(v.id))
-        : allVertices;
-
-    let bestVertex: WallVertex | null = null;
-    let minD: number = CAD_VIEWPORT_CONFIG.SPACE_MOVE_VERTEX_SNAP_TOLERANCE_M;
-    for (const v of candidateVertices) {
-      const d = Math.hypot(v.x - wx, v.y - wy);
-      if (d < minD) {
-        minD = d;
-        bestVertex = v;
+    if (movingSpace && movingBasePoint) {
+      const moveSnap = resolveInteractiveSpaceMoveSnap({
+        movingSpace,
+        movingBasePoint,
+        rawCursorPos: { x: wx, y: wy },
+        activeLevelWalls,
+        activeLevelSpaces,
+        verticesMap,
+        snapToleranceM: CAD_VIEWPORT_CONFIG.SPACE_MOVE_VERTEX_SNAP_TOLERANCE_M
+      });
+      wx = moveSnap.snappedCursorPos.x;
+      wy = moveSnap.snappedCursorPos.y;
+      isSpaceMoveSnapped = moveSnap.isSnapped;
+      spaceMoveSnapGuides = moveSnap.snapGuides;
+    } else {
+      // Primer clic (elección de punto base libre): snap del cursor a vértices y ejes del nivel
+      const activeVertexIds = new Set<string>();
+      for (const w of activeLevelWalls) {
+        activeVertexIds.add(w.startVertexId);
+        activeVertexIds.add(w.endVertexId);
       }
-    }
-    if (bestVertex) {
-      wx = bestVertex.x;
-      wy = bestVertex.y;
-    } else if (activeLevelWalls.length > 0) {
-      // Fallback: snap perpendicular al eje de un muro existente del nivel (empalme en T / pared compartida)
-      let bestAxisPoint: { x: number; y: number } | null = null;
-      let minAxisDist: number = CAD_VIEWPORT_CONFIG.SPACE_MOVE_VERTEX_SNAP_TOLERANCE_M * 0.65;
-      for (const wall of activeLevelWalls) {
-        const vStart = verticesMap.get(wall.startVertexId);
-        const vEnd = verticesMap.get(wall.endVertexId);
-        if (!vStart || !vEnd) continue;
-        const dx = vEnd.x - vStart.x;
-        const dy = vEnd.y - vStart.y;
-        const lenSq = dx * dx + dy * dy;
-        if (lenSq < 1e-6) continue;
-        const t = Math.max(0, Math.min(1, ((wx - vStart.x) * dx + (wy - vStart.y) * dy) / lenSq));
-        const projX = vStart.x + t * dx;
-        const projY = vStart.y + t * dy;
-        const dist = Math.hypot(wx - projX, wy - projY);
-        if (dist < minAxisDist) {
-          minAxisDist = dist;
-          bestAxisPoint = { x: Number(projX.toFixed(3)), y: Number(projY.toFixed(3)) };
+      const candidateVertices =
+        activeVertexIds.size > 0
+          ? allVertices.filter((v) => activeVertexIds.has(v.id))
+          : allVertices;
+
+      let bestVertex: WallVertex | null = null;
+      let minD: number = CAD_VIEWPORT_CONFIG.SPACE_MOVE_VERTEX_SNAP_TOLERANCE_M;
+      for (const v of candidateVertices) {
+        const d = Math.hypot(v.x - wx, v.y - wy);
+        if (d < minD) {
+          minD = d;
+          bestVertex = v;
         }
       }
-      if (bestAxisPoint) {
-        wx = bestAxisPoint.x;
-        wy = bestAxisPoint.y;
+      if (bestVertex) {
+        wx = bestVertex.x;
+        wy = bestVertex.y;
+        isSpaceMoveSnapped = true;
+      } else if (activeLevelWalls.length > 0) {
+        let bestAxisPoint: { x: number; y: number } | null = null;
+        let minAxisDist: number = CAD_VIEWPORT_CONFIG.SPACE_MOVE_VERTEX_SNAP_TOLERANCE_M * 0.65;
+        for (const wall of activeLevelWalls) {
+          const vStart = verticesMap.get(wall.startVertexId);
+          const vEnd = verticesMap.get(wall.endVertexId);
+          if (!vStart || !vEnd) continue;
+          const dx = vEnd.x - vStart.x;
+          const dy = vEnd.y - vStart.y;
+          const lenSq = dx * dx + dy * dy;
+          if (lenSq < 1e-6) continue;
+          const t = Math.max(0, Math.min(1, ((wx - vStart.x) * dx + (wy - vStart.y) * dy) / lenSq));
+          const projX = vStart.x + t * dx;
+          const projY = vStart.y + t * dy;
+          const dist = Math.hypot(wx - projX, wy - projY);
+          if (dist < minAxisDist) {
+            minAxisDist = dist;
+            bestAxisPoint = { x: Number(projX.toFixed(3)), y: Number(projY.toFixed(3)) };
+          }
+        }
+        if (bestAxisPoint) {
+          wx = bestAxisPoint.x;
+          wy = bestAxisPoint.y;
+          isSpaceMoveSnapped = true;
+        }
       }
     }
   }
@@ -401,6 +431,8 @@ export function resolveCanvasHoverSnap(input: CanvasHoverSnapInput): CanvasHover
     snapInfo,
     isSnappedToCenter: snappedCenter,
     isSnappedToPatternMatch: snappedPattern,
-    isStencilSnapped
+    isStencilSnapped,
+    isSpaceMoveSnapped,
+    spaceMoveSnapGuides
   };
 }

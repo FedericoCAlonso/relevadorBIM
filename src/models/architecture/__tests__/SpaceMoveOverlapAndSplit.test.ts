@@ -267,4 +267,85 @@ describe('SpaceMoveOverlapAndSplit — Superposición, recorte en L y separació
     expect(merged.walls.filter((w) => w.levelId === 'level-pb')).toHaveLength(1);
     expect(merged.walls.filter((w) => w.levelId === 'level-pa')).toHaveLength(2);
   });
+
+  it('5. Ciclo completo (pegar -> despegar -> volver a pegar tocándose cara-a-cara -> separar): fusiona sin paredes paralelas y no deja copia en L', () => {
+    const store = useProjectStore.getState();
+
+    // Paso 1: Generar dos ambientes con pared compartida (Living 4x4 + Cocina 3x4)
+    store.applySchematicDrafts({
+      drafts: [
+        {
+          id: 'r1',
+          name: 'Living',
+          category: 'living',
+          widthM: 4.0,
+          lengthM: 4.0,
+          wallThicknessM: 0.15,
+          parentRoomId: null,
+          attachSide: 'east',
+          alignment: 'start',
+          offsetM: 0
+        },
+        {
+          id: 'r2',
+          name: 'Cocina',
+          category: 'cocina',
+          widthM: 3.0,
+          lengthM: 4.0,
+          wallThicknessM: 0.15,
+          parentRoomId: 'r1',
+          attachSide: 'east',
+          alignment: 'start',
+          offsetM: 0
+        }
+      ],
+      generatePresumedConduits: false
+    });
+
+    let proj = useProjectStore.getState().project;
+    expect(proj.spaces).toHaveLength(2);
+    expect(proj.walls).toHaveLength(7);
+
+    // Paso 2: Despegar Cocina +2m hacia el Este
+    const cocinaStep2 = proj.spaces.find((s) => s.name === 'Cocina')!;
+    store.moveSpace(cocinaStep2.id, { x: 2.0, y: 0 });
+    proj = useProjectStore.getState().project;
+    expect(proj.spaces).toHaveLength(2);
+    expect(proj.walls).toHaveLength(8);
+    expect(proj.vertices).toHaveLength(8);
+
+    // Paso 3A: Volver a pegar Cocina dejándola tocándose cara-a-cara (15 cm entre ejes y 4 cm desfasada en Y)
+    const cocinaStep3a = proj.spaces.find((s) => s.name === 'Cocina')!;
+    store.moveSpace(cocinaStep3a.id, { x: -1.85, y: 0.04 });
+    proj = useProjectStore.getState().project;
+
+    // Debe haberse imantado rígidamente eje-con-eje y fusionado en 1 sola medianera (7 muros, 6 vértices, 2 ambientes)
+    expect(proj.spaces).toHaveLength(2);
+    expect(proj.walls).toHaveLength(7);
+    expect(proj.vertices).toHaveLength(6);
+
+    // Paso 4A: Volver a separar Cocina (+3m al Este): NO debe quedar ninguna copia ni L residual
+    const cocinaStep4a = proj.spaces.find((s) => s.name === 'Cocina')!;
+    store.moveSpace(cocinaStep4a.id, { x: 3.0, y: 0 });
+    proj = useProjectStore.getState().project;
+    expect(proj.spaces).toHaveLength(2);
+    expect(proj.walls).toHaveLength(8);
+    expect(proj.vertices).toHaveLength(8);
+
+    // Paso 3B: Volver a pegar Cocina pisando 10 cm sobre la pared de Living y desfasada 6 cm en Y (caso que antes dejaba L de 2 muros)
+    const cocinaStep3b = proj.spaces.find((s) => s.name === 'Cocina')!;
+    store.moveSpace(cocinaStep3b.id, { x: -3.10, y: 0.06 });
+    proj = useProjectStore.getState().project;
+    expect(proj.spaces).toHaveLength(2);
+    expect(proj.walls).toHaveLength(7);
+    expect(proj.vertices).toHaveLength(6);
+
+    // Paso 4B: Separar nuevamente (+2.5m al Este): exactamente 8 muros (4 + 4), cero restos en L
+    const cocinaStep4b = proj.spaces.find((s) => s.name === 'Cocina')!;
+    store.moveSpace(cocinaStep4b.id, { x: 2.5, y: 0 });
+    proj = useProjectStore.getState().project;
+    expect(proj.spaces).toHaveLength(2);
+    expect(proj.walls).toHaveLength(8);
+    expect(proj.vertices).toHaveLength(8);
+  });
 });

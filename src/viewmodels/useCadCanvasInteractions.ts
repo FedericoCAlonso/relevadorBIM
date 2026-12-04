@@ -15,6 +15,7 @@ import type { Space } from '../models/architecture/Space';
 import type { UnderlaySheet } from '../models/underlay/UnderlaySheet';
 import type { DetectedPatternMatch } from '../models/underlay/PatternDetector';
 import type { ConduitRoutingMode } from '../models/electrical/ElectricalModel';
+import type { SpaceMoveSnapGuide } from '../models/architecture/SpaceMoveSnap';
 import {
   computeFitViewport,
   computeWheelZoomViewport,
@@ -48,6 +49,8 @@ export interface UseCadCanvasInteractionsParams {
   isDrawingOverhang: boolean;
   onOverhangCanvasClick?: (worldX: number, worldY: number) => void;
   isMovingSpace: boolean;
+  movingSpace?: Space | null;
+  movingBasePoint?: { x: number; y: number } | null;
   onMoveSpaceCanvasClick?: (worldX: number, worldY: number) => void;
   isPickingRelativeRef?: boolean;
   onRelativeRefCanvasClick?: (worldX: number, worldY: number) => void;
@@ -109,6 +112,8 @@ export function useCadCanvasInteractions({
   isDrawingOverhang,
   onOverhangCanvasClick,
   isMovingSpace,
+  movingSpace = null,
+  movingBasePoint = null,
   onMoveSpaceCanvasClick,
   isPickingRelativeRef = false,
   onRelativeRefCanvasClick,
@@ -156,6 +161,8 @@ export function useCadCanvasInteractions({
   const [isSnappedToPatternMatch, setIsSnappedToPatternMatch] = useState(false);
   const [samplingStartWorldPos, setSamplingStartWorldPos] = useState<{ x: number; y: number } | null>(null);
   const [isStencilSnapped, setIsStencilSnapped] = useState(false);
+  const [isSpaceMoveSnapped, setIsSpaceMoveSnapped] = useState(false);
+  const [spaceMoveSnapGuides, setSpaceMoveSnapGuides] = useState<SpaceMoveSnapGuide[]>([]);
 
   const justCompletedSamplingRef = useRef(false);
   const activeWaypointDragRef = useRef<ActiveWaypointDragState | null>(null);
@@ -250,7 +257,9 @@ export function useCadCanvasInteractions({
       isSamplingPattern,
       positiveExemplarsCount,
       getStencilSnapPoint,
-      isMovingSpace
+      isMovingSpace,
+      movingSpace,
+      movingBasePoint
     });
 
     setHoverWorldPos(snapResult.worldPos);
@@ -259,6 +268,8 @@ export function useCadCanvasInteractions({
     setIsSnappedToCenter(snapResult.isSnappedToCenter);
     setIsSnappedToPatternMatch(snapResult.isSnappedToPatternMatch);
     setIsStencilSnapped(snapResult.isStencilSnapped);
+    setIsSpaceMoveSnapped(snapResult.isSpaceMoveSnapped);
+    setSpaceMoveSnapGuides(snapResult.spaceMoveSnapGuides);
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -587,7 +598,7 @@ export function useCadCanvasInteractions({
     }
   };
 
-  const triggerPlacement = (clientX: number, clientY: number) => {
+  const triggerPlacement = (clientX: number, clientY: number, isShiftPressed: boolean = false) => {
     if (isDragging || !containerRef.current) return;
     if (isSamplingPattern || justCompletedSamplingRef.current) return;
     if (justPlacedSymbolRef.current) return;
@@ -612,9 +623,26 @@ export function useCadCanvasInteractions({
     }
 
     if (isMovingSpace) {
-      const targetX = hoverWorldPos ? hoverWorldPos.x : wx;
-      const targetY = hoverWorldPos ? hoverWorldPos.y : wy;
-      onMoveSpaceCanvasClick?.(Number(targetX.toFixed(3)), Number(targetY.toFixed(3)));
+      // Resolver snap directamente sobre el punto clicado/tocado para que móvil y escritorio imanten igual
+      const snapResult = resolveCanvasHoverSnap({
+        rawWorldPos: { x: wx, y: wy },
+        selectedSymbolId: null,
+        snapAllowed: isSnapEnabled && !isShiftPressed,
+        underlaySnapAllowed: false,
+        activeLevelWalls,
+        activeLevelSpaces,
+        allVertices,
+        verticesMap,
+        isSamplingPattern: false,
+        positiveExemplarsCount: 0,
+        isMovingSpace: true,
+        movingSpace,
+        movingBasePoint
+      });
+      onMoveSpaceCanvasClick?.(
+        Number(snapResult.worldPos.x.toFixed(3)),
+        Number(snapResult.worldPos.y.toFixed(3))
+      );
       return;
     }
 
@@ -740,7 +768,7 @@ export function useCadCanvasInteractions({
       mouseDragRef.current = null;
       return;
     }
-    triggerPlacementRef.current(e.clientX, e.clientY);
+    triggerPlacementRef.current(e.clientX, e.clientY, e.shiftKey);
   };
 
   const handleSvgDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -797,6 +825,8 @@ export function useCadCanvasInteractions({
     isSnappedToPatternMatch,
     samplingStartWorldPos,
     isStencilSnapped,
+    isSpaceMoveSnapped,
+    spaceMoveSnapGuides,
     activeWaypointDragRef,
     activeNodeDragRef,
     isDraggingObjectRef,

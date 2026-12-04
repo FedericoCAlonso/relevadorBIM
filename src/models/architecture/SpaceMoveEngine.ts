@@ -18,6 +18,10 @@ import type { Space } from './Space';
 import { isPointInPolygon, resolveSpacePolygon } from './Space';
 import { weldAndMergeMovedSpace, mergeCollinearDegree2Walls } from './WallMergeEngine';
 import { splitWallAtDistance } from './WallSplitEngine';
+import {
+  computeSpaceMoveRigidSnap,
+  resolveSpaceWallThicknessM
+} from './SpaceMoveSnap';
 
 export type SpaceAnchorPreset = 'sw' | 'nw' | 'se' | 'ne' | 'center';
 
@@ -704,21 +708,38 @@ export function translateSpace(params: {
     ...spaceWalls.map((w) => w.endVertexId)
   ]);
 
-  // 2. Mapear y trasladar los vértices del espacio
+  // 2. Determinar polígono previo y aplicar snap rígido de contacto pared-a-pared
+  // para que si el ambiente aterriza tocando cara-con-cara una pared vecina (espesor
+  // combinado <= ~18 cm), se alinee eje-con-eje sin deformarse ni dejar doble pared
+  const initialVerticesMap = new Map(detachedProject.vertices.map((v) => [v.id, v]));
+  const spacePolygon = resolveSpacePolygon(targetSpace, initialVerticesMap);
+  const staticLevelWalls = detachedProject.walls.filter(
+    (w) => w.levelId === targetSpace.levelId && !movedWallIdsSet.has(w.id)
+  );
+  const landingSnap = computeSpaceMoveRigidSnap({
+    movingPoly: spacePolygon,
+    movingWallThicknessM: resolveSpaceWallThicknessM(targetSpace, spaceWalls),
+    rawDelta: delta,
+    staticWalls: staticLevelWalls,
+    verticesMap: initialVerticesMap,
+    edgeSnapToleranceM: 0.08,
+    cornerSnapToleranceM: 0.10,
+    useWallContactTolerance: true,
+    allowFreeCornerSnap: false
+  });
+  const effectiveDelta = landingSnap.snappedDelta;
+
+  // 3. Mapear y trasladar los vértices del espacio
   const updatedVertices = detachedProject.vertices.map((v) => {
     if (spaceVertexIdsSet.has(v.id)) {
       return {
         ...v,
-        x: roundM(v.x + delta.x),
-        y: roundM(v.y + delta.y)
+        x: roundM(v.x + effectiveDelta.x),
+        y: roundM(v.y + effectiveDelta.y)
       };
     }
     return v;
   });
-
-  // 3. Determinar polígono previo a la traslación para detectar elementos contenidos
-  const initialVerticesMap = new Map(detachedProject.vertices.map((v) => [v.id, v]));
-  const spacePolygon = resolveSpacePolygon(targetSpace, initialVerticesMap);
 
   const movedElementIds = new Set<string>();
 
@@ -751,8 +772,8 @@ export function translateSpace(params: {
       movedElementIds.add(el.id);
       return rebindClonedWall({
         ...el,
-        x: roundM(el.x + delta.x),
-        y: roundM(el.y + delta.y),
+        x: roundM(el.x + effectiveDelta.x),
+        y: roundM(el.y + effectiveDelta.y),
         spaceId
       });
     }
@@ -770,8 +791,8 @@ export function translateSpace(params: {
       movedElementIds.add(panel.id);
       return rebindClonedWall({
         ...panel,
-        x: roundM(panel.x + delta.x),
-        y: roundM(panel.y + delta.y),
+        x: roundM(panel.x + effectiveDelta.x),
+        y: roundM(panel.y + effectiveDelta.y),
         spaceId
       });
     }
@@ -790,8 +811,8 @@ export function translateSpace(params: {
         ...c,
         waypoints: c.waypoints.map((wp) => ({
           ...wp,
-          x: roundM(wp.x + delta.x),
-          y: roundM(wp.y + delta.y)
+          x: roundM(wp.x + effectiveDelta.x),
+          y: roundM(wp.y + effectiveDelta.y)
         }))
       };
     }
@@ -803,8 +824,8 @@ export function translateSpace(params: {
   if (targetSpace.ceilingProjection?.projectionLine) {
     const [p1, p2] = targetSpace.ceilingProjection.projectionLine;
     const updatedProjectionLine: [Vector2D, Vector2D] = [
-      { x: roundM(p1.x + delta.x), y: roundM(p1.y + delta.y) },
-      { x: roundM(p2.x + delta.x), y: roundM(p2.y + delta.y) }
+      { x: roundM(p1.x + effectiveDelta.x), y: roundM(p1.y + effectiveDelta.y) },
+      { x: roundM(p2.x + effectiveDelta.x), y: roundM(p2.y + effectiveDelta.y) }
     ];
     updatedSpaces = updatedSpaces.map((s) =>
       s.id === spaceId

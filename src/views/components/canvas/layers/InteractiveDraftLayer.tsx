@@ -6,6 +6,7 @@
 import React from 'react';
 import type { Space } from '../../../../models/architecture/Space';
 import { resolveSpacePolygon } from '../../../../models/architecture/Space';
+import type { SpaceMoveSnapGuide } from '../../../../models/architecture/SpaceMoveSnap';
 import type { WallVertex, WallPlacementSnap } from '../../../../models/architecture/Wall';
 import type {
   SpatialElectricalNode,
@@ -27,6 +28,8 @@ interface InteractiveDraftLayerProps {
   isMovingSpace: boolean;
   movingSpace: Space | null;
   movingBasePoint: { x: number; y: number } | null;
+  isSpaceMoveSnapped?: boolean;
+  spaceMoveSnapGuides?: ReadonlyArray<SpaceMoveSnapGuide>;
   verticesMap: Map<string, WallVertex>;
   isCalibratingUnderlay: boolean;
   calibrationP1: { x: number; y: number } | null;
@@ -53,6 +56,8 @@ export const InteractiveDraftLayer: React.FC<InteractiveDraftLayerProps> = React
     isMovingSpace,
     movingSpace,
     movingBasePoint,
+    isSpaceMoveSnapped = false,
+    spaceMoveSnapGuides = [],
     verticesMap,
     isCalibratingUnderlay,
     calibrationP1,
@@ -181,13 +186,28 @@ export const InteractiveDraftLayer: React.FC<InteractiveDraftLayerProps> = React
                     .map((p) => `${(p.x + dx) * zoom},${(p.y + dy) * zoom}`)
                     .join(' ');
 
+                  const ghostStroke = isSpaceMoveSnapped ? S.spaceMoveSnappedStroke : S.spaceMoveStroke;
+                  const ghostFill = isSpaceMoveSnapped ? S.spaceMoveSnappedGhostFill : S.spaceMoveGhostFill;
+
                   return (
                     <g>
+                      {spaceMoveSnapGuides.map((guide, idx) => (
+                        <line
+                          key={`space-snap-guide-${idx}`}
+                          x1={guide.x1 * zoom}
+                          y1={guide.y1 * zoom}
+                          x2={guide.x2 * zoom}
+                          y2={guide.y2 * zoom}
+                          stroke={S.spaceMoveSnapGuideStroke}
+                          strokeWidth={4}
+                          strokeLinecap="round"
+                        />
+                      ))}
                       <polygon
                         points={ghostPoints}
-                        fill={S.spaceMoveGhostFill}
-                        stroke={S.spaceMoveStroke}
-                        strokeWidth={2}
+                        fill={ghostFill}
+                        stroke={ghostStroke}
+                        strokeWidth={isSpaceMoveSnapped ? 2.5 : 2}
                         strokeDasharray="6 3"
                       />
                       <line
@@ -195,21 +215,31 @@ export const InteractiveDraftLayer: React.FC<InteractiveDraftLayerProps> = React
                         y1={movingBasePoint.y * zoom}
                         x2={hoverWorldPos.x * zoom}
                         y2={hoverWorldPos.y * zoom}
-                        stroke={S.spaceMoveStroke}
+                        stroke={ghostStroke}
                         strokeWidth={1.5}
                         strokeDasharray="4 2"
                       />
-                      <circle cx={hoverWorldPos.x * zoom} cy={hoverWorldPos.y * zoom} r={5} fill={S.spaceMoveTargetFill} />
+                      <circle
+                        cx={hoverWorldPos.x * zoom}
+                        cy={hoverWorldPos.y * zoom}
+                        r={isSpaceMoveSnapped ? 6 : 5}
+                        fill={isSpaceMoveSnapped ? S.spaceMoveSnapGuideStroke : S.spaceMoveTargetFill}
+                        stroke={isSpaceMoveSnapped ? S.white : undefined}
+                        strokeWidth={isSpaceMoveSnapped ? 1.5 : 0}
+                      />
                       <text
                         x={((movingBasePoint.x + hoverWorldPos.x) / 2) * zoom}
                         y={((movingBasePoint.y + hoverWorldPos.y) / 2) * zoom - 8}
                         textAnchor="middle"
                         fontSize={11}
-                        className="font-mono font-bold fill-blue-800 bg-white"
+                        className={`font-mono font-bold bg-white ${
+                          isSpaceMoveSnapped ? 'fill-emerald-700' : 'fill-blue-800'
+                        }`}
                       >
                         ΔX: {dx >= 0 ? '+' : ''}
                         {dx.toFixed(2)}m, ΔY: {dy >= 0 ? '+' : ''}
                         {dy.toFixed(2)}m ({Math.hypot(dx, dy).toFixed(2)}m)
+                        {isSpaceMoveSnapped ? ' · SNAP' : ''}
                       </text>
                     </g>
                   );

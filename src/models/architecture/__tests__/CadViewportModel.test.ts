@@ -144,4 +144,73 @@ describe('cadViewportModel — Geometría pura de Viewport e Imantación del Lie
     expect(centerSnapRes.isSnappedToCenter).toBe(true);
     expect(centerSnapRes.worldPos).toEqual({ x: 2, y: 2 });
   });
+
+  it('imanta pared-a-pared y esquina-a-esquina al mover un ambiente incluso tomando el CENTRO como punto base', () => {
+    // Ambiente A estático: (0,0)-(4,4)
+    // Ambiente B en movimiento: (6,0)-(9,4), centro (7.5, 2)
+    const verts: WallVertex[] = [
+      { id: 'a1', x: 0, y: 0 },
+      { id: 'a2', x: 4, y: 0 },
+      { id: 'a3', x: 4, y: 4 },
+      { id: 'a4', x: 0, y: 4 },
+      { id: 'b1', x: 6, y: 0 },
+      { id: 'b2', x: 9, y: 0 },
+      { id: 'b3', x: 9, y: 4 },
+      { id: 'b4', x: 6, y: 4 }
+    ];
+    const verticesMap = new Map(verts.map((v) => [v.id, v]));
+    const walls: Wall[] = [
+      { id: 'aw1', levelId: 'lvl', startVertexId: 'a1', endVertexId: 'a2', thickness: 0.15, height: 2.7 },
+      { id: 'aw2', levelId: 'lvl', startVertexId: 'a2', endVertexId: 'a3', thickness: 0.15, height: 2.7 },
+      { id: 'aw3', levelId: 'lvl', startVertexId: 'a3', endVertexId: 'a4', thickness: 0.15, height: 2.7 },
+      { id: 'aw4', levelId: 'lvl', startVertexId: 'a4', endVertexId: 'a1', thickness: 0.15, height: 2.7 },
+      { id: 'bw1', levelId: 'lvl', startVertexId: 'b1', endVertexId: 'b2', thickness: 0.15, height: 2.7 },
+      { id: 'bw2', levelId: 'lvl', startVertexId: 'b2', endVertexId: 'b3', thickness: 0.15, height: 2.7 },
+      { id: 'bw3', levelId: 'lvl', startVertexId: 'b3', endVertexId: 'b4', thickness: 0.15, height: 2.7 },
+      { id: 'bw4', levelId: 'lvl', startVertexId: 'b4', endVertexId: 'b1', thickness: 0.15, height: 2.7 }
+    ];
+    const spaceA: Space = {
+      id: 'sp-a',
+      name: 'Living',
+      category: 'living',
+      levelId: 'lvl',
+      ceilingHeight: 2.7,
+      floorElevation: 0,
+      boundaryVertexIds: ['a1', 'a2', 'a3', 'a4'],
+      wallIds: ['aw1', 'aw2', 'aw3', 'aw4']
+    };
+    const spaceB: Space = {
+      id: 'sp-b',
+      name: 'Cocina',
+      category: 'cocina',
+      levelId: 'lvl',
+      ceilingHeight: 2.7,
+      floorElevation: 0,
+      boundaryVertexIds: ['b1', 'b2', 'b3', 'b4'],
+      wallIds: ['bw1', 'bw2', 'bw3', 'bw4']
+    };
+
+    // Usuario arrastra desde el CENTRO de B (7.5, 2) hasta (5.68, 2.09) -> pared izq de B en x=4.18 (18cm de A) y y=0.09
+    const res = resolveCanvasHoverSnap({
+      rawWorldPos: { x: 5.68, y: 2.09 },
+      selectedSymbolId: null,
+      snapAllowed: true,
+      underlaySnapAllowed: false,
+      activeLevelWalls: walls,
+      activeLevelSpaces: [spaceA, spaceB],
+      allVertices: verts,
+      verticesMap,
+      isSamplingPattern: false,
+      positiveExemplarsCount: 0,
+      isMovingSpace: true,
+      movingSpace: spaceB,
+      movingBasePoint: { x: 7.5, y: 2.0 }
+    });
+
+    // Debe imantar el centro exactamente a (5.5, 2.0) para que la pared izq de B coincida con x=4.0 y esquinas con y=0..4
+    expect(res.isSpaceMoveSnapped).toBe(true);
+    expect(res.worldPos.x).toBeCloseTo(5.5, 3);
+    expect(res.worldPos.y).toBeCloseTo(2.0, 3);
+    expect(res.spaceMoveSnapGuides.length).toBeGreaterThanOrEqual(1);
+  });
 });
