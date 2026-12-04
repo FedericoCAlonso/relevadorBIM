@@ -10,6 +10,7 @@
 
 import React, { useState } from 'react';
 import { Ruler } from 'lucide-react';
+import type { SpaceResizePropagation } from '../../../models/architecture/SpaceOrthogonalResize';
 
 export interface SpaceOrthogonalDimensionEditorProps {
   spaceId: string;
@@ -19,6 +20,7 @@ export interface SpaceOrthogonalDimensionEditorProps {
     axis: 'width' | 'length';
     newDimensionM: number;
     direction?: 'positive' | 'negative' | 'center';
+    propagation?: SpaceResizePropagation;
   }) => void;
 }
 
@@ -148,22 +150,34 @@ export const SpaceOrthogonalDimensionEditor: React.FC<SpaceOrthogonalDimensionEd
 }) => {
   const [widthDir, setWidthDir] = useState<'positive' | 'negative' | 'center'>('positive');
   const [lengthDir, setLengthDir] = useState<'positive' | 'negative' | 'center'>('positive');
+  const [pushNeighbors, setPushNeighbors] = useState<boolean>(true);
 
   if (dims.widthM <= 0 || dims.lengthM <= 0) return null;
+
+  const propagation: SpaceResizePropagation = pushNeighbors ? 'push_neighbors' : 'local';
 
   return (
     <div
       onClick={(e) => e.stopPropagation()}
       className="bg-blue-50/80 border border-blue-200 rounded-xl p-2.5 space-y-2"
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
           <Ruler size={13} className="text-blue-600" />
-          <span>Dimensiones Ortogonales</span>
+          <span>{dims.widthM.toFixed(2)}m × {dims.lengthM.toFixed(2)}m</span>
         </span>
-        <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md">
-          {dims.widthM.toFixed(2)}m × {dims.lengthM.toFixed(2)}m
-        </span>
+        <label
+          className="flex items-center gap-1 text-[10px] font-semibold text-blue-900 bg-white px-2 py-0.5 rounded-lg border border-blue-200 cursor-pointer shrink-0"
+          title="Desplaza los ambientes vecinos al cambiar una medida para no deformarlos ni solaparlos"
+        >
+          <input
+            type="checkbox"
+            checked={pushNeighbors}
+            onChange={(e) => setPushNeighbors(e.target.checked)}
+            className="rounded border-slate-300 text-blue-600 cursor-pointer"
+          />
+          <span>Empujar vecinos</span>
+        </label>
       </div>
 
       <div className="space-y-2">
@@ -183,7 +197,8 @@ export const SpaceOrthogonalDimensionEditor: React.FC<SpaceOrthogonalDimensionEd
               spaceId,
               axis: 'width',
               newDimensionM: newM,
-              direction: widthDir
+              direction: widthDir,
+              propagation
             })
           }
           onDelta={(delta) =>
@@ -191,7 +206,8 @@ export const SpaceOrthogonalDimensionEditor: React.FC<SpaceOrthogonalDimensionEd
               spaceId,
               axis: 'width',
               newDimensionM: Math.max(0.5, Number((dims.widthM + delta).toFixed(2))),
-              direction: widthDir
+              direction: widthDir,
+              propagation
             })
           }
         />
@@ -212,7 +228,8 @@ export const SpaceOrthogonalDimensionEditor: React.FC<SpaceOrthogonalDimensionEd
               spaceId,
               axis: 'length',
               newDimensionM: newM,
-              direction: lengthDir
+              direction: lengthDir,
+              propagation
             })
           }
           onDelta={(delta) =>
@@ -220,7 +237,8 @@ export const SpaceOrthogonalDimensionEditor: React.FC<SpaceOrthogonalDimensionEd
               spaceId,
               axis: 'length',
               newDimensionM: Math.max(0.5, Number((dims.lengthM + delta).toFixed(2))),
-              direction: lengthDir
+              direction: lengthDir,
+              propagation
             })
           }
         />

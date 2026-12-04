@@ -10,13 +10,14 @@
 import React, { useRef, useMemo, useEffect } from 'react';
 import { useProjectStore } from '../../../viewmodels/useProjectStore';
 import type { WallVertex, Wall, WallPlacementSnap } from '../../../models/architecture/Wall';
-import { CAD_CANVAS_PATTERN_STYLES } from '../../../config';
+import { CAD_CANVAS_PATTERN_STYLES, CAD_OVERLAY_COLORS } from '../../../config';
 import type { UnderlaySheet } from '../../../models/underlay/UnderlaySheet';
 import type { DetectedPatternMatch } from '../../../models/underlay/PatternDetector';
 import { useElectricalSequenceStore } from '../../../viewmodels/useElectricalViewModel';
 import type { SpatialElectricalNode, ConduitWaypoint } from '../../../models/electrical/ElectricalModel';
 import { useWallGripDrag } from '../../../viewmodels/useWallGripDrag';
 import { useCadCanvasInteractions } from '../../../viewmodels/useCadCanvasInteractions';
+import { useRelativeReferenceStore } from '../../../viewmodels/useRelativeReferenceStore';
 import { SmartGuidesLayer } from './layers/SmartGuidesLayer';
 import { PatternMatchesLayer } from './layers/PatternMatchesLayer';
 import { BeamsLayer, ColumnsLayer } from './layers/StructuralLayers';
@@ -34,6 +35,7 @@ import { DimensionsLayer } from './layers/DimensionsLayer';
 import { PatternSamplingOverlayLayer } from './layers/PatternSamplingOverlayLayer';
 import { InteractiveDraftLayer } from './layers/InteractiveDraftLayer';
 import { CanvasModeBanners } from './layers/CanvasModeBanners';
+import { RelativeReferenceBanner } from './layers/RelativeReferenceBanner';
 import { CanvasFloatingControls } from './layers/CanvasFloatingControls';
 import type { SpaceAnchorPreset } from '../../../models/architecture/SpaceMoveEngine';
 
@@ -248,6 +250,11 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
   const sequenceVerificationStatus = useElectricalSequenceStore((s) => s.sequenceVerificationStatus);
   const setSequenceVerificationStatus = useElectricalSequenceStore((s) => s.setSequenceVerificationStatus);
 
+  const relativeRefActive = useRelativeReferenceStore((s) => s.isActive);
+  const relativeRefTargetPoint = useRelativeReferenceStore((s) => s.targetPoint);
+  const relativeRefAnchor = useRelativeReferenceStore((s) => s.anchor);
+  const pickRelativeRefAnchor = useRelativeReferenceStore((s) => s.pickAnchorAtWorldPoint);
+
   // Mapas y colecciones filtradas por nivel activo
   const verticesMap = useMemo(() => {
     return new Map<string, WallVertex>(project.vertices.map((v) => [v.id, v]));
@@ -320,6 +327,8 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
     onOverhangCanvasClick,
     isMovingSpace,
     onMoveSpaceCanvasClick,
+    isPickingRelativeRef: relativeRefActive,
+    onRelativeRefCanvasClick: (worldX, worldY) => pickRelativeRefAnchor({ x: worldX, y: worldY }),
     isSamplingPattern,
     patternSamplingMode,
     positiveExemplarsCount,
@@ -785,8 +794,41 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
             isSnappedToCenter={isSnappedToCenter}
             isSnappedToPatternMatch={isSnappedToPatternMatch}
           />
+
+          {/* Guía visual temporal de Referencia Arbitraria (Ancla -> Objetivo) */}
+          {relativeRefActive && relativeRefTargetPoint && (relativeRefAnchor?.point || hoverWorldPos) && (() => {
+            const pAnchor = relativeRefAnchor?.point ?? hoverWorldPos!;
+            const x1 = pAnchor.x * zoom;
+            const y1 = pAnchor.y * zoom;
+            const x2 = relativeRefTargetPoint.x * zoom;
+            const y2 = relativeRefTargetPoint.y * zoom;
+            const distM = Math.hypot(relativeRefTargetPoint.x - pAnchor.x, relativeRefTargetPoint.y - pAnchor.y);
+            return (
+              <g className="pointer-events-none">
+                <line
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  stroke={CAD_OVERLAY_COLORS.snapVertex}
+                  strokeWidth={2}
+                  strokeDasharray="6 4"
+                />
+                <circle cx={x1} cy={y1} r={6} fill={CAD_OVERLAY_COLORS.snapVertex} stroke={CAD_OVERLAY_COLORS.white} strokeWidth={2} />
+                <circle cx={x2} cy={y2} r={5} fill={CAD_OVERLAY_COLORS.guidePolarRay} stroke={CAD_OVERLAY_COLORS.white} strokeWidth={2} />
+                <g transform={`translate(${(x1 + x2) / 2}, ${(y1 + y2) / 2 - 10})`}>
+                  <rect x={-26} y={-9} width={52} height={18} rx={6} fill={CAD_OVERLAY_COLORS.badgeBackground} />
+                  <text x={0} y={4} textAnchor="middle" fontSize={10} fill={CAD_OVERLAY_COLORS.badgeText} className="font-mono font-bold">
+                    {distM.toFixed(2)}m
+                  </text>
+                </g>
+              </g>
+            );
+          })()}
         </g>
       </svg>
+
+      <RelativeReferenceBanner />
 
       <CanvasModeBanners
         isDesktop={isDesktop}

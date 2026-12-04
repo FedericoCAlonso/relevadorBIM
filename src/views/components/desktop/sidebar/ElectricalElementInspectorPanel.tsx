@@ -4,7 +4,8 @@ import {
   GitBranch,
   Trash2,
   ArrowLeftRight,
-  RotateCw
+  RotateCw,
+  Crosshair
 } from 'lucide-react';
 import {
   CAD_SNAP_CONFIG,
@@ -13,6 +14,7 @@ import {
 } from '../../../../config';
 import { useProjectStore } from '../../../../viewmodels/useProjectStore';
 import { useElectricalViewModel } from '../../../../viewmodels/useElectricalViewModel';
+import { useRelativeReferenceStore } from '../../../../viewmodels/useRelativeReferenceStore';
 import type { ElectricalElement, ElementPlacement } from '../../../../models/electrical/ElectricalModel';
 import type { WallVertex } from '../../../../models/architecture/Wall';
 import { flipWallMountedNodeSide } from '../../../../models/architecture/Wall';
@@ -72,6 +74,19 @@ export const ElectricalElementInspectorPanel: React.FC<ElectricalElementInspecto
           </div>
         </div>
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() =>
+              useRelativeReferenceStore.getState().startForTarget({
+                type: 'electrical_element',
+                id: selectedElectricalElement.id
+              })
+            }
+            className="p-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs transition-colors cursor-pointer"
+            title="Ubicar esta boca a una distancia exacta desde cualquier referencia del plano"
+          >
+            <Crosshair size={12} />
+          </button>
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('open-element-edit-modal'))}

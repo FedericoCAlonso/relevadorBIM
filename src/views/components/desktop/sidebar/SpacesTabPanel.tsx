@@ -23,7 +23,8 @@ import {
   Ruler,
   Eye,
   Trash2,
-  LayoutGrid
+  LayoutGrid,
+  Crosshair
 } from 'lucide-react';
 import { ARCHITECTURAL_SPACE_CONFIG } from '../../../../config';
 import type { Space } from '../../../../models/architecture/Space';
@@ -48,9 +49,13 @@ import {
   SPACE_ANCHOR_OPTIONS,
   type SpaceAnchorPreset
 } from '../../../../models/architecture/SpaceMoveEngine';
-import { getSpaceOrthogonalDimensions } from '../../../../models/architecture/SpaceOrthogonalResize';
+import {
+  getSpaceOrthogonalDimensions,
+  type SpaceResizePropagation
+} from '../../../../models/architecture/SpaceOrthogonalResize';
 import { SpaceOrthogonalDimensionEditor } from '../../architecture/SpaceOrthogonalDimensionEditor';
 import { useCeilingPlanStore } from '../../../../viewmodels/useCeilingPlanViewModel';
+import { useRelativeReferenceStore } from '../../../../viewmodels/useRelativeReferenceStore';
 
 export interface SpacesTabPanelProps {
   activeLevelSpaces: ReadonlyArray<Space>;
@@ -65,6 +70,7 @@ export interface SpacesTabPanelProps {
     axis: 'width' | 'length';
     newDimensionM: number;
     direction?: 'positive' | 'negative' | 'center';
+    propagation?: SpaceResizePropagation;
   }) => void;
   onStartDrawingOverhang?: (spaceId: string) => void;
   onStartMovingSpace?: (spaceId: string, initialAnchorPreset?: SpaceAnchorPreset) => void;
@@ -662,7 +668,21 @@ export const SpacesTabPanel: React.FC<SpacesTabPanelProps> = React.memo(
                         <Ruler size={12} className="text-blue-600" />
                         <span>Paredes del Ambiente ({spaceWallRefs.length})</span>
                       </span>
-                      <span className="text-[9px] text-slate-400 font-normal">Secuencia horaria</span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          useRelativeReferenceStore.getState().startForTarget({
+                            type: 'space',
+                            id: space.id
+                          });
+                        }}
+                        className="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-md text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                        title="Ubicar este ambiente a una distancia exacta desde una referencia arbitraria"
+                      >
+                        <Crosshair size={10} />
+                        <span>Desde ref.</span>
+                      </button>
                     </div>
 
                     <div className="grid grid-cols-1 gap-1">

@@ -24,6 +24,7 @@ import { findEnclosedCycles } from '../../models/architecture/Space';
 import { translateSpace } from '../../models/architecture/SpaceMoveEngine';
 import { deleteSpaceFromProject } from '../../models/architecture/SpaceDeleteEngine';
 import { materializeSchematicIntoProject } from '../../models/surveying/SchematicBuilder';
+import { applyRelativeReferencePosition } from '../../models/surveying/RelativeReferenceEngine';
 import { resizeSpaceOrthogonal as resizeSpaceOrthogonalHelper } from '../../models/architecture/SpaceOrthogonalResize';
 import { adjustOpeningOnWallResize } from '../../models/architecture/WallSnapEngine';
 import type { StructuralColumn, StructuralBeam } from '../../models/architecture/StructuralElement';
@@ -1034,6 +1035,22 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
       });
       set({ project: updatedProject });
       get().autoDetectSpaces();
+    },
+
+    positionEntityByRelativeReference: ({ target, anchorPoint, targetDistanceM, axisMode }) => {
+      const { project } = get();
+      const updatedProject = applyRelativeReferencePosition({
+        project,
+        target,
+        anchorPoint,
+        targetDistanceM,
+        axisMode
+      });
+      if (updatedProject === project) return;
+      set({ project: updatedProject });
+      if (target.type === 'space' || target.type === 'wall') {
+        get().autoDetectSpaces();
+      }
     },
 
     autoDetectSpaces: () => {

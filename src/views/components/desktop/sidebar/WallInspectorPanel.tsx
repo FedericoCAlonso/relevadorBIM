@@ -17,7 +17,8 @@ import {
   RotateCw,
   ArrowLeftRight,
   MapPin,
-  DoorOpen
+  DoorOpen,
+  Crosshair
 } from 'lucide-react';
 import {
   ARCHITECTURAL_WALL_CONFIG,
@@ -31,6 +32,7 @@ import type { Wall, WallVertex, WallJustification } from '../../../../models/arc
 import { getWallLength } from '../../../../models/architecture/Wall';
 import type { Opening, OpeningType, OpeningSwing } from '../../../../models/architecture/Opening';
 import { useWallElevationStore } from '../../../../viewmodels/useWallElevationViewModel';
+import { useRelativeReferenceStore } from '../../../../viewmodels/useRelativeReferenceStore';
 
 export interface WallInspectorPanelProps {
   selectedWall: Wall | null | undefined;
@@ -215,6 +217,21 @@ export const WallInspectorPanel: React.FC<WallInspectorPanelProps> = React.memo(
               🔒 Extremo B
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              useRelativeReferenceStore.getState().startForTarget({
+                type: 'wall',
+                id: selectedWall.id
+              })
+            }
+            className="w-full mt-2 py-1.5 px-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            title="Desplazar este muro a una distancia exacta desde cualquier esquina, muro o referencia del plano"
+          >
+            <Crosshair size={13} className="text-emerald-600" />
+            <span>Ubicar muro desde referencia</span>
+          </button>
 
           {/* Ajuste fino por Deltas rápidos */}
           <div className="grid grid-cols-4 gap-1 pt-1.5">

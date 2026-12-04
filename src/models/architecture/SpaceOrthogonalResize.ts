@@ -63,10 +63,16 @@ export function getSpaceOrthogonalDimensions(
   };
 }
 
+export type SpaceResizePropagation = 'local' | 'push_neighbors';
+
 /**
  * Redimensiona un ambiente ortogonalmente a lo largo de un eje ('width' en X o 'length' en Y),
  * desplazando rígidamente la pared perpendicular seleccionada y extendiendo los muros laterales
  * para mantener el recinto cerrado, ortogonal y rectangular sin deformar esquinas.
+ *
+ * Con `propagation = 'push_neighbors'`, desplaza solidariamente todo el semiespacio de vértices,
+ * muros y elementos ubicados más allá del borde móvil para mantener intactas las medidas de los
+ * ambientes adyacentes (ideal para ajustar esquemas rectangulares).
  */
 export function resizeSpaceOrthogonal(params: {
   spaceId: string;
@@ -74,8 +80,16 @@ export function resizeSpaceOrthogonal(params: {
   axis: 'width' | 'length';
   newDimensionM: number;
   direction?: 'positive' | 'negative' | 'center';
+  propagation?: SpaceResizePropagation;
 }): BuildingProject {
-  const { spaceId, project, axis, newDimensionM, direction = 'positive' } = params;
+  const {
+    spaceId,
+    project,
+    axis,
+    newDimensionM,
+    direction = 'positive',
+    propagation = 'local'
+  } = params;
   if (newDimensionM <= 0) return project;
 
   const space = project.spaces.find((s) => s.id === spaceId);
@@ -90,69 +104,103 @@ export function resizeSpaceOrthogonal(params: {
   const delta = newDimensionM - currentDim;
   if (Math.abs(delta) < 0.001) return project;
 
+  const levelId = space.levelId;
   const verticesMap = new Map(project.vertices.map((v) => [v.id, { ...v }]));
   const TOLERANCE = 0.05; // Margen de 5 cm para agrupar vértices alineados en la arista
 
-  if (axis === 'width') {
-    // Eje X: Ancho del ambiente
+  // Vértices pertenecientes a muros del nivel activo (para no afectar nunca otros niveles)
+  const levelVertexIds = new Set<string>(space.boundaryVertexIds);
+  for (const w of project.walls) {
+    if (w.levelId === levelId) {
+      levelVertexIds.add(w.startVertexId);
+      levelVertexIds.add(w.endVertexId);
+    }
+  }
+
+  const computeShiftForCoord = (coord: number): number => {
+    const minVal = axis === 'width' ? dims.minX : dims.minY;
+    const maxVal = axis === 'width' ? dims.maxX : dims.maxY;
+
     if (direction === 'positive') {
-      // Extremo derecho (+X / Este): desplaza hacia la derecha
-      for (const vId of space.boundaryVertexIds) {
-        const v = verticesMap.get(vId);
-        if (v && Math.abs(v.x - dims.maxX) <= TOLERANCE) {
-          v.x = Number((v.x + delta).toFixed(3));
-        }
-      }
-    } else if (direction === 'negative') {
-      // Extremo izquierdo (-X / Oeste): desplaza hacia la izquierda
-      for (const vId of space.boundaryVertexIds) {
-        const v = verticesMap.get(vId);
-        if (v && Math.abs(v.x - dims.minX) <= TOLERANCE) {
-          v.x = Number((v.x - delta).toFixed(3));
-        }
-      }
-    } else if (direction === 'center') {
-      // Expansión simétrica desde el centro (+ y - delta/2)
-      const halfDelta = delta / 2;
-      for (const vId of space.boundaryVertexIds) {
-        const v = verticesMap.get(vId);
-        if (v) {
-          if (Math.abs(v.x - dims.maxX) <= TOLERANCE) {
-            v.x = Number((v.x + halfDelta).toFixed(3));
-          } else if (Math.abs(v.x - dims.minX) <= TOLERANCE) {
-            v.x = Number((v.x - halfDelta).toFixed(3));
-          }
+      return coord >= maxVal - TOLERANCE ? delta : 0;
+    }
+    if (direction === 'negative') {
+      return coord <= minVal + TOLERANCE ? -delta : 0;
+    }
+    // center
+    const halfDelta = delta / 2;
+    if (coord >= maxVal - TOLERANCE) return halfDelta;
+    if (coord <= minVal + TOLERANCE) return -halfDelta;
+    return 0;
+  };
+
+  if (propagation === 'push_neighbors') {
+    for (const vId of levelVertexIds) {
+      const v = verticesMap.get(vId);
+      if (!v) continue;
+      const shift = computeShiftForCoord(axis === 'width' ? v.x : v.y);
+      if (shift !== 0) {
+        if (axis === 'width') {
+          v.x = Number((v.x + shift).toFixed(3));
+        } else {
+          v.y = Number((v.y + shift).toFixed(3));
         }
       }
     }
   } else {
-    // Eje Y: Largo del ambiente
-    if (direction === 'positive') {
-      // Extremo inferior (+Y / Sur): desplaza hacia abajo
-      for (const vId of space.boundaryVertexIds) {
-        const v = verticesMap.get(vId);
-        if (v && Math.abs(v.y - dims.maxY) <= TOLERANCE) {
-          v.y = Number((v.y + delta).toFixed(3));
+    if (axis === 'width') {
+      if (direction === 'positive') {
+        for (const vId of space.boundaryVertexIds) {
+          const v = verticesMap.get(vId);
+          if (v && Math.abs(v.x - dims.maxX) <= TOLERANCE) {
+            v.x = Number((v.x + delta).toFixed(3));
+          }
+        }
+      } else if (direction === 'negative') {
+        for (const vId of space.boundaryVertexIds) {
+          const v = verticesMap.get(vId);
+          if (v && Math.abs(v.x - dims.minX) <= TOLERANCE) {
+            v.x = Number((v.x - delta).toFixed(3));
+          }
+        }
+      } else if (direction === 'center') {
+        const halfDelta = delta / 2;
+        for (const vId of space.boundaryVertexIds) {
+          const v = verticesMap.get(vId);
+          if (v) {
+            if (Math.abs(v.x - dims.maxX) <= TOLERANCE) {
+              v.x = Number((v.x + halfDelta).toFixed(3));
+            } else if (Math.abs(v.x - dims.minX) <= TOLERANCE) {
+              v.x = Number((v.x - halfDelta).toFixed(3));
+            }
+          }
         }
       }
-    } else if (direction === 'negative') {
-      // Extremo superior (-Y / Norte): desplaza hacia arriba
-      for (const vId of space.boundaryVertexIds) {
-        const v = verticesMap.get(vId);
-        if (v && Math.abs(v.y - dims.minY) <= TOLERANCE) {
-          v.y = Number((v.y - delta).toFixed(3));
+    } else {
+      if (direction === 'positive') {
+        for (const vId of space.boundaryVertexIds) {
+          const v = verticesMap.get(vId);
+          if (v && Math.abs(v.y - dims.maxY) <= TOLERANCE) {
+            v.y = Number((v.y + delta).toFixed(3));
+          }
         }
-      }
-    } else if (direction === 'center') {
-      // Expansión simétrica desde el centro (+ y - delta/2)
-      const halfDelta = delta / 2;
-      for (const vId of space.boundaryVertexIds) {
-        const v = verticesMap.get(vId);
-        if (v) {
-          if (Math.abs(v.y - dims.maxY) <= TOLERANCE) {
-            v.y = Number((v.y + halfDelta).toFixed(3));
-          } else if (Math.abs(v.y - dims.minY) <= TOLERANCE) {
-            v.y = Number((v.y - halfDelta).toFixed(3));
+      } else if (direction === 'negative') {
+        for (const vId of space.boundaryVertexIds) {
+          const v = verticesMap.get(vId);
+          if (v && Math.abs(v.y - dims.minY) <= TOLERANCE) {
+            v.y = Number((v.y - delta).toFixed(3));
+          }
+        }
+      } else if (direction === 'center') {
+        const halfDelta = delta / 2;
+        for (const vId of space.boundaryVertexIds) {
+          const v = verticesMap.get(vId);
+          if (v) {
+            if (Math.abs(v.y - dims.maxY) <= TOLERANCE) {
+              v.y = Number((v.y + halfDelta).toFixed(3));
+            } else if (Math.abs(v.y - dims.minY) <= TOLERANCE) {
+              v.y = Number((v.y - halfDelta).toFixed(3));
+            }
           }
         }
       }
@@ -164,9 +212,57 @@ export function resizeSpaceOrthogonal(params: {
     return mod ? { ...v, x: mod.x, y: mod.y } : v;
   });
 
+  if (propagation !== 'push_neighbors') {
+    return {
+      ...project,
+      vertices: updatedVertices,
+      meta: { ...project.meta, updatedAt: Date.now() }
+    };
+  }
+
+  // En modo push_neighbors, trasladar solidariamente los nodos y elementos del nivel activo
+  // que residen en el semiespacio empujado (sin alterar otros niveles).
+  const shiftPoint = (pt: { x: number; y: number }) => {
+    const shift = computeShiftForCoord(axis === 'width' ? pt.x : pt.y);
+    if (shift === 0) return pt;
+    return axis === 'width'
+      ? { x: Number((pt.x + shift).toFixed(3)), y: pt.y }
+      : { x: pt.x, y: Number((pt.y + shift).toFixed(3)) };
+  };
+
+  const updatedElements = project.electricalElements.map((el) => {
+    if (el.levelId !== levelId) return el;
+    const moved = shiftPoint(el);
+    return moved === el ? el : { ...el, x: moved.x, y: moved.y };
+  });
+
+  const updatedPanels = (project.panels || []).map((p) => {
+    if (p.levelId !== levelId || p.isPlaced === false) return p;
+    const moved = shiftPoint(p);
+    return moved === p ? p : { ...p, x: moved.x, y: moved.y };
+  });
+
+  const updatedColumns = (project.columns || []).map((col) => {
+    if (col.levelId !== levelId) return col;
+    const moved = shiftPoint(col);
+    return moved === col ? col : { ...col, x: moved.x, y: moved.y };
+  });
+
+  const updatedBeams = (project.beams || []).map((b) => {
+    if (b.levelId !== levelId) return b;
+    const s = shiftPoint({ x: b.startX, y: b.startY });
+    const e = shiftPoint({ x: b.endX, y: b.endY });
+    if (s.x === b.startX && s.y === b.startY && e.x === b.endX && e.y === b.endY) return b;
+    return { ...b, startX: s.x, startY: s.y, endX: e.x, endY: e.y };
+  });
+
   return {
     ...project,
     vertices: updatedVertices,
+    electricalElements: updatedElements,
+    panels: updatedPanels,
+    columns: updatedColumns,
+    beams: updatedBeams,
     meta: { ...project.meta, updatedAt: Date.now() }
   };
 }

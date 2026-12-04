@@ -30,6 +30,7 @@ import {
   type VerticalPortalType
 } from '../../../models/architecture/VerticalPortal';
 import { useElectricalViewModel } from '../../../viewmodels/useElectricalViewModel';
+import { useRelativeReferenceStore } from '../../../viewmodels/useRelativeReferenceStore';
 import { getPlantaSymbolCategories, getSymbolsByCategory, getSymbolById } from '../../../models/electrical/symbolsLib';
 import { AeaSymbolIcon } from '../electrical/AeaSymbolIcon';
 import {
@@ -744,6 +745,20 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
 
                 <button
                   type="button"
+                  onClick={() =>
+                    useRelativeReferenceStore.getState().startForTarget({
+                      type: 'wall',
+                      id: selectedWall.id
+                    })
+                  }
+                  className="flex items-center gap-1 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
+                  title="Ubicar este muro a una distancia exacta desde cualquier referencia"
+                >
+                  <span>⌖ Desde ref.</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => window.dispatchEvent(new CustomEvent('open-wall-edit-modal'))}
                   className="flex items-center gap-1 px-3 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white rounded-xl text-xs font-semibold whitespace-nowrap"
                 >
@@ -940,6 +955,21 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
                     <span>{circ ? circ.name.split(' ')[0] : 'Sin Circuito'}</span>
                   </button>
                 )}
+
+                {/* Ubicar boca desde referencia arbitraria */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    useRelativeReferenceStore.getState().startForTarget({
+                      type: 'electrical_element',
+                      id: selectedElectricalElement.id
+                    })
+                  }
+                  className="flex items-center gap-1 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
+                  title="Ubicar boca a una distancia exacta desde cualquier referencia del plano"
+                >
+                  <span>⌖ Desde ref.</span>
+                </button>
 
                 {/* Girar 45° */}
                 <button

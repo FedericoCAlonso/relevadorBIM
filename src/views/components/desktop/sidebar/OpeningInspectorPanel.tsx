@@ -10,7 +10,8 @@
  */
 
 import React from 'react';
-import { DoorOpen, Trash2, ArrowLeftRight, ArrowUpDown } from 'lucide-react';
+import { DoorOpen, Trash2, ArrowLeftRight, ArrowUpDown, Crosshair } from 'lucide-react';
+import { useRelativeReferenceStore } from '../../../../viewmodels/useRelativeReferenceStore';
 import {
   ARCHITECTURAL_OPENING_CONFIG,
   OPENING_TYPE_OPTIONS,
@@ -77,14 +78,30 @@ export const OpeningInspectorPanel: React.FC<OpeningInspectorPanelProps> = React
               <span className="text-[10px] text-amber-700">Muro: {hostWallLength.toFixed(2)}m</span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onDeleteOpening(selectedOpening.id)}
-            className="p-1.5 text-red-600 hover:bg-red-100 rounded-lg transition-colors"
-            title="Eliminar abertura"
-          >
-            <Trash2 size={15} />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() =>
+                useRelativeReferenceStore.getState().startForTarget({
+                  type: 'opening',
+                  id: selectedOpening.id
+                })
+              }
+              className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+              title="Ubicar esta abertura a distancia exacta desde cualquier referencia del plano"
+            >
+              <Crosshair size={12} />
+              <span>Ref.</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onDeleteOpening(selectedOpening.id)}
+              className="p-1.5 text-red-600 hover:bg-red-100 rounded-lg transition-colors"
+              title="Eliminar abertura"
+            >
+              <Trash2 size={15} />
+            </button>
+          </div>
         </div>
 
         <div>

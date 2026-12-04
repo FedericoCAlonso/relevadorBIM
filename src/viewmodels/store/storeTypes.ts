@@ -35,6 +35,8 @@ import type { StructuralColumn, StructuralBeam } from '../../models/architecture
 import type { VerticalPortal } from '../../models/architecture/VerticalPortal';
 import type { ElectricalBranch, BranchUpdatePayload } from '../../models/electrical/electricalBranch';
 import type { SchematicRoomDraft } from '../../models/surveying/SchematicBuilder';
+import type { SpaceResizePropagation } from '../../models/architecture/SpaceOrthogonalResize';
+import type { RelativeTargetRef, RelativeAxisMode } from '../../models/surveying/RelativeReferenceEngine';
 
 let idCounter = 0;
 export function generateUniqueId(prefix = 'id'): string {
@@ -234,6 +236,13 @@ export interface ArchitectureSlice {
     axis: 'width' | 'length';
     newDimensionM: number;
     direction?: 'positive' | 'negative' | 'center';
+    propagation?: SpaceResizePropagation;
+  }) => void;
+  positionEntityByRelativeReference: (params: {
+    target: RelativeTargetRef;
+    anchorPoint: Vector2D;
+    targetDistanceM: number;
+    axisMode?: RelativeAxisMode;
   }) => void;
   autoDetectSpaces: () => void;
   addExteriorZone: (params?: {

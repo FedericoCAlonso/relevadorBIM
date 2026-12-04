@@ -49,6 +49,8 @@ export interface UseCadCanvasInteractionsParams {
   onOverhangCanvasClick?: (worldX: number, worldY: number) => void;
   isMovingSpace: boolean;
   onMoveSpaceCanvasClick?: (worldX: number, worldY: number) => void;
+  isPickingRelativeRef?: boolean;
+  onRelativeRefCanvasClick?: (worldX: number, worldY: number) => void;
   isSamplingPattern: boolean;
   patternSamplingMode: 'auto' | 'box';
   positiveExemplarsCount: number;
@@ -108,6 +110,8 @@ export function useCadCanvasInteractions({
   onOverhangCanvasClick,
   isMovingSpace,
   onMoveSpaceCanvasClick,
+  isPickingRelativeRef = false,
+  onRelativeRefCanvasClick,
   isSamplingPattern,
   patternSamplingMode,
   positiveExemplarsCount,
@@ -212,6 +216,7 @@ export function useCadCanvasInteractions({
       isAddingDimension ||
       isDrawingOverhang ||
       isMovingSpace ||
+      isPickingRelativeRef ||
       isConnectingConduit ||
       editingConduitRouteId
   );
@@ -613,6 +618,11 @@ export function useCadCanvasInteractions({
       return;
     }
 
+    if (isPickingRelativeRef) {
+      onRelativeRefCanvasClick?.(Number(wx.toFixed(3)), Number(wy.toFixed(3)));
+      return;
+    }
+
     if (isArchitectureLocked && !selectedSymbolId && !isConnectingConduit) {
       return;
     }
@@ -711,7 +721,8 @@ export function useCadCanvasInteractions({
       isCalibratingUnderlay ||
       isAddingDimension ||
       isDrawingOverhang ||
-      isMovingSpace
+      isMovingSpace ||
+      isPickingRelativeRef
   );
   const isInteractionInterceptedRef = useRef(isInteractionIntercepted);
   useEffect(() => {
