@@ -9,17 +9,23 @@ import { useState, useCallback, useMemo } from 'react';
 import { useProjectStore } from './useProjectStore';
 import {
   createUnderlaySheetFromFile,
-  transformUnderlayImage
+  inspectPdfFile,
+  deskewUnderlayImage,
+  transformUnderlayImage,
+  type PdfPagePreviewInfo
 } from '../services/underlaySheetService';
 import { clearUnderlayMaskCache } from '../services/imageProcessingService';
 import {
   calculateUnderlayScale,
   calculateCroppedOrigin,
   calculateRotatedOrigin,
+  calculateDeskewAngleDeg,
   UNDERLAY_CONSTANTS,
+  UNDERLAY_INK_FILTER_OPTIONS,
   type UnderlaySheet,
   type CropBoxPx,
-  type UnderlayRotationAngle
+  type UnderlayRotationAngle,
+  type UnderlayInkFilterMode
 } from '../models/underlay/UnderlaySheet';
 
 export function useUnderlaySheetViewModel() {
@@ -42,15 +48,17 @@ export function useUnderlaySheetViewModel() {
   const [showAdjustModal, setShowAdjustModal] = useState(false);
   const [isTransforming, setIsTransforming] = useState(false);
 
-  /**
-   * Carga una imagen o PDF como lámina de fondo del nivel activo
-   */
-  const handleLoadFile = useCallback(
-    async (file: File) => {
+  // Estados del selector de páginas para PDFs multipágina
+  const [pendingPdfFile, setPendingPdfFile] = useState<File | null>(null);
+  const [pdfPagePreviews, setPdfPagePreviews] = useState<PdfPagePreviewInfo[]>([]);
+  const [pdfTotalPages, setPdfTotalPages] = useState<number>(0);
+
+  const loadResolvedFile = useCallback(
+    async (file: File, pageNumber = 1) => {
       try {
         setIsLoadingFile(true);
         setErrorMessage(null);
-        const sheet = await createUnderlaySheetFromFile(file, activeLevelId);
+        const sheet = await createUnderlaySheetFromFile(file, activeLevelId, pageNumber);
         setUnderlaySheet(activeLevelId, sheet);
         // Iniciar inmediatamente la calibración para que el plano quede en escala real
         setIsCalibrating(true);
@@ -64,6 +72,52 @@ export function useUnderlaySheetViewModel() {
     },
     [activeLevelId, setUnderlaySheet]
   );
+
+  /**
+   * Carga una imagen o PDF como lámina de fondo del nivel activo.
+   * Si el archivo es un PDF multipágina, solicita primero la selección de página.
+   */
+  const handleLoadFile = useCallback(
+    async (file: File) => {
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      if (isPdf) {
+        try {
+          setIsLoadingFile(true);
+          setErrorMessage(null);
+          const inspection = await inspectPdfFile(file);
+          if (inspection.numPages > 1) {
+            setPendingPdfFile(file);
+            setPdfPagePreviews(inspection.pages);
+            setPdfTotalPages(inspection.numPages);
+            setIsLoadingFile(false);
+            return;
+          }
+        } catch {
+          // Si falla la inspección de miniaturas, continuar con página 1 directa
+        }
+      }
+      await loadResolvedFile(file, 1);
+    },
+    [loadResolvedFile]
+  );
+
+  const selectPdfPage = useCallback(
+    async (pageNumber: number) => {
+      const file = pendingPdfFile;
+      setPendingPdfFile(null);
+      setPdfPagePreviews([]);
+      setPdfTotalPages(0);
+      if (!file) return;
+      await loadResolvedFile(file, pageNumber);
+    },
+    [pendingPdfFile, loadResolvedFile]
+  );
+
+  const cancelPdfPagePicker = useCallback(() => {
+    setPendingPdfFile(null);
+    setPdfPagePreviews([]);
+    setPdfTotalPages(0);
+  }, []);
 
   /**
    * Inicia el modo de calibración en 2 clics
@@ -113,10 +167,19 @@ export function useUnderlaySheetViewModel() {
   }, [calibrationP1, calibrationP2]);
 
   /**
-   * Confirma la distancia real ingresada y actualiza la escala de la lámina
+   * Ángulo fino sugerido (en grados) para enderezar la lámina según los 2 puntos de calibración
+   */
+  const suggestedDeskewDeg = useMemo(() => {
+    if (!calibrationP1 || !calibrationP2) return 0;
+    return calculateDeskewAngleDeg(calibrationP1, calibrationP2);
+  }, [calibrationP1, calibrationP2]);
+
+  /**
+   * Confirma la distancia real ingresada, actualiza la escala de la lámina y
+   * opcionalmente endereza la inclinación fina detectada en la línea de referencia.
    */
   const confirmCalibration = useCallback(
-    (realDistanceM: number) => {
+    async (realDistanceM: number, options?: { autoDeskew?: boolean }) => {
       if (!activeUnderlay || !calibrationP1 || !calibrationP2) return;
 
       try {
@@ -127,20 +190,40 @@ export function useUnderlaySheetViewModel() {
           activeUnderlay.scaleMetersPerPx
         );
 
-        updateUnderlaySheet(activeLevelId, {
-          scaleMetersPerPx: newScale,
-          isCalibrated: true
-        });
+        const shouldDeskew =
+          Boolean(options?.autoDeskew) &&
+          Math.abs(suggestedDeskewDeg) >= UNDERLAY_CONSTANTS.MIN_DESKEW_ANGLE_DEG;
+
+        if (shouldDeskew) {
+          setIsTransforming(true);
+          const deskewed = await deskewUnderlayImage(activeUnderlay.imageUrl, suggestedDeskewDeg);
+          clearUnderlayMaskCache(activeUnderlay.id);
+          updateUnderlaySheet(activeLevelId, {
+            imageUrl: deskewed.dataUrl,
+            widthPx: deskewed.widthPx || activeUnderlay.widthPx,
+            heightPx: deskewed.heightPx || activeUnderlay.heightPx,
+            scaleMetersPerPx: newScale,
+            rotationDeg: Number(((activeUnderlay.rotationDeg || 0) + suggestedDeskewDeg).toFixed(2)),
+            isCalibrated: true
+          });
+          setIsTransforming(false);
+        } else {
+          updateUnderlaySheet(activeLevelId, {
+            scaleMetersPerPx: newScale,
+            isCalibrated: true
+          });
+        }
 
         setIsCalibrating(false);
         setCalibrationP1(null);
         setCalibrationP2(null);
         setShowCalibrationModal(false);
       } catch (err: any) {
+        setIsTransforming(false);
         setErrorMessage(err.message || 'Error al calibrar la escala.');
       }
     },
-    [activeUnderlay, activeLevelId, calibrationP1, calibrationP2, updateUnderlaySheet]
+    [activeUnderlay, activeLevelId, calibrationP1, calibrationP2, suggestedDeskewDeg, updateUnderlaySheet]
   );
 
   /**
@@ -161,6 +244,25 @@ export function useUnderlaySheetViewModel() {
     const nextIndex = (currentIndex + 1) % presets.length;
     updateUnderlaySheet(activeLevelId, { opacity: presets[nextIndex] });
   }, [activeUnderlay, activeLevelId, updateUnderlaySheet]);
+
+  /**
+   * Cicla el filtro de contraste/color de tinta de la lámina de fondo
+   */
+  const cycleInkFilterMode = useCallback(() => {
+    if (!activeUnderlay) return;
+    const current = activeUnderlay.inkFilterMode || 'original';
+    const idx = UNDERLAY_INK_FILTER_OPTIONS.findIndex((o) => o.id === current);
+    const nextOpt = UNDERLAY_INK_FILTER_OPTIONS[(idx + 1) % UNDERLAY_INK_FILTER_OPTIONS.length];
+    updateUnderlaySheet(activeLevelId, { inkFilterMode: nextOpt.id });
+  }, [activeUnderlay, activeLevelId, updateUnderlaySheet]);
+
+  const setInkFilterMode = useCallback(
+    (inkFilterMode: UnderlayInkFilterMode) => {
+      if (!activeUnderlay) return;
+      updateUnderlaySheet(activeLevelId, { inkFilterMode });
+    },
+    [activeUnderlay, activeLevelId, updateUnderlaySheet]
+  );
 
   /**
    * Elimina la lámina de fondo del nivel activo
@@ -258,16 +360,25 @@ export function useUnderlaySheetViewModel() {
     calibrationP2,
     showCalibrationModal,
     measuredDistanceWorldM,
+    suggestedDeskewDeg,
     isLoadingFile,
     errorMessage,
     setErrorMessage,
     handleLoadFile,
+    showPdfPagePicker: Boolean(pendingPdfFile && pdfPagePreviews.length > 0),
+    pendingPdfFileName: pendingPdfFile?.name || '',
+    pdfPagePreviews,
+    pdfTotalPages,
+    selectPdfPage,
+    cancelPdfPagePicker,
     startCalibration,
     cancelCalibration,
     handleCalibrationCanvasClick,
     confirmCalibration,
     toggleVisibility,
     cycleOpacity,
+    cycleInkFilterMode,
+    setInkFilterMode,
     removeSheet,
     showAdjustModal,
     isTransforming,

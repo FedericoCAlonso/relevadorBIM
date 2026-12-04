@@ -78,6 +78,9 @@ const CeilingPlanModal = lazy(() =>
 const SchematicBuilderModal = lazy(() =>
   import('./views/components/survey/SchematicBuilderModal').then((m) => ({ default: m.SchematicBuilderModal }))
 );
+const PdfPagePickerModal = lazy(() =>
+  import('./views/components/underlay/PdfPagePickerModal').then((m) => ({ default: m.PdfPagePickerModal }))
+);
 const UnderlayCalibrationModal = lazy(() =>
   import('./views/components/underlay/UnderlayCalibrationModal').then((m) => ({ default: m.UnderlayCalibrationModal }))
 );
@@ -183,16 +186,24 @@ export function App() {
     calibrationP1,
     showCalibrationModal,
     measuredDistanceWorldM,
+    suggestedDeskewDeg,
     isLoadingFile: isLoadingUnderlayFile,
     errorMessage: underlayErrorMessage,
     setErrorMessage: setUnderlayErrorMessage,
     handleLoadFile: handleLoadUnderlayFile,
+    showPdfPagePicker,
+    pendingPdfFileName,
+    pdfPagePreviews,
+    pdfTotalPages,
+    selectPdfPage,
+    cancelPdfPagePicker,
     startCalibration: startUnderlayCalibration,
     cancelCalibration: cancelUnderlayCalibration,
     handleCalibrationCanvasClick,
     confirmCalibration: confirmUnderlayCalibration,
     toggleVisibility: toggleUnderlayVisibility,
     cycleOpacity: cycleUnderlayOpacity,
+    cycleInkFilterMode: cycleUnderlayInkFilter,
     removeSheet: removeUnderlaySheet,
     showAdjustModal: showUnderlayAdjustModal,
     isTransforming: isTransformingUnderlay,
@@ -738,6 +749,7 @@ export function App() {
             onCancelCalibration={cancelUnderlayCalibration}
             onToggleUnderlayVisibility={toggleUnderlayVisibility}
             onCycleUnderlayOpacity={cycleUnderlayOpacity}
+            onCycleUnderlayInkFilter={cycleUnderlayInkFilter}
             onStartUnderlayCalibration={startUnderlayCalibration}
             onOpenAdjustUnderlay={openUnderlayAdjustModal}
             isAddingDimension={isAddingDimension}
@@ -1167,8 +1179,20 @@ export function App() {
           <UnderlayCalibrationModal
             isOpen={showCalibrationModal}
             initialDistanceM={measuredDistanceWorldM}
+            suggestedDeskewDeg={suggestedDeskewDeg}
             onConfirm={confirmUnderlayCalibration}
             onClose={cancelUnderlayCalibration}
+          />
+        )}
+
+        {showPdfPagePicker && (
+          <PdfPagePickerModal
+            isOpen={showPdfPagePicker}
+            fileName={pendingPdfFileName}
+            totalPages={pdfTotalPages}
+            pages={pdfPagePreviews}
+            onSelectPage={selectPdfPage}
+            onClose={cancelPdfPagePicker}
           />
         )}
 

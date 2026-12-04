@@ -15,7 +15,10 @@ import {
   Lock,
   Unlock
 } from 'lucide-react';
-import type { UnderlaySheet } from '../../../../models/underlay/UnderlaySheet';
+import {
+  UNDERLAY_INK_FILTER_OPTIONS,
+  type UnderlaySheet
+} from '../../../../models/underlay/UnderlaySheet';
 import type { WallVertex } from '../../../../models/architecture/Wall';
 import { getSymbolById } from '../../../../models/electrical/symbolsLib';
 
@@ -42,6 +45,7 @@ interface CanvasFloatingControlsProps {
   onToggleSnap?: () => void;
   onToggleUnderlayVisibility?: () => void;
   onCycleUnderlayOpacity?: () => void;
+  onCycleUnderlayInkFilter?: () => void;
   onStartUnderlayCalibration?: () => void;
   onOpenAdjustUnderlay?: () => void;
   onStartPatternSampling?: () => void;
@@ -72,6 +76,7 @@ export const CanvasFloatingControls: React.FC<CanvasFloatingControlsProps> = Rea
     onToggleSnap,
     onToggleUnderlayVisibility,
     onCycleUnderlayOpacity,
+    onCycleUnderlayInkFilter,
     onStartUnderlayCalibration,
     onOpenAdjustUnderlay,
     onStartPatternSampling,
@@ -207,6 +212,26 @@ export const CanvasFloatingControls: React.FC<CanvasFloatingControlsProps> = Rea
               >
                 {Math.round(underlaySheet.opacity * 100)}%
               </button>
+              {onCycleUnderlayInkFilter && (() => {
+                const activeFilter =
+                  UNDERLAY_INK_FILTER_OPTIONS.find((o) => o.id === (underlaySheet.inkFilterMode || 'original')) ||
+                  UNDERLAY_INK_FILTER_OPTIONS[0];
+                const isFiltered = activeFilter.id !== 'original';
+                return (
+                  <button
+                    type="button"
+                    onClick={onCycleUnderlayInkFilter}
+                    className={`w-9 h-9 backdrop-blur-md shadow-md rounded-xl border flex items-center justify-center active:scale-95 transition-all text-[10px] font-bold ${
+                      isFiltered
+                        ? 'bg-fuchsia-600 text-white border-fuchsia-700'
+                        : 'bg-white/90 text-slate-700 border-slate-200 hover:bg-white'
+                    }`}
+                    title={`Filtro de tinta: ${activeFilter.label} — ${activeFilter.description} (clic para cambiar)`}
+                  >
+                    {activeFilter.shortLabel}
+                  </button>
+                );
+              })()}
               <button
                 type="button"
                 onClick={onStartUnderlayCalibration}
@@ -315,6 +340,28 @@ export const CanvasFloatingControls: React.FC<CanvasFloatingControlsProps> = Rea
               <DraftingCompass size={18} />
             </button>
           )}
+
+          {underlaySheet && onCycleUnderlayInkFilter && (() => {
+            const activeFilter =
+              UNDERLAY_INK_FILTER_OPTIONS.find((o) => o.id === (underlaySheet.inkFilterMode || 'original')) ||
+              UNDERLAY_INK_FILTER_OPTIONS[0];
+            const isFiltered = activeFilter.id !== 'original';
+            return (
+              <button
+                type="button"
+                onClick={onCycleUnderlayInkFilter}
+                aria-label={`Filtro de plano: ${activeFilter.label}`}
+                className={`w-11 h-11 backdrop-blur-md shadow-md rounded-xl border flex items-center justify-center active:scale-95 transition-all text-[10px] font-bold ${
+                  isFiltered
+                    ? 'bg-fuchsia-600 text-white border-fuchsia-700'
+                    : 'bg-white/95 text-slate-700 border-slate-200'
+                }`}
+                title={`Filtro de tinta: ${activeFilter.label}`}
+              >
+                {activeFilter.shortLabel}
+              </button>
+            );
+          })()}
 
           {underlaySheet && onToggleSnap && (
             <button

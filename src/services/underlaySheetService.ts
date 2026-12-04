@@ -62,10 +62,67 @@ function loadImageFile(file: File): Promise<{ dataUrl: string; widthPx: number; 
 }
 
 /**
- * Renderiza la primera página de un archivo PDF a un lienzo de alta resolución
+ * Información resumida de cada página de un archivo PDF multipágina.
+ */
+export interface PdfPagePreviewInfo {
+  pageNumber: number;
+  thumbnailDataUrl: string;
+  widthPx: number;
+  heightPx: number;
+}
+
+export interface PdfInspectionResult {
+  numPages: number;
+  pages: PdfPagePreviewInfo[];
+}
+
+/**
+ * Inspecciona un archivo PDF y, si tiene múltiples páginas, genera miniaturas rápidas
+ * para que el usuario elija la planta correcta antes de renderizar a alta resolución.
+ */
+export async function inspectPdfFile(file: File, maxThumbPages = 24): Promise<PdfInspectionResult> {
+  const pdfjsLib = await getPdfJs();
+  const arrayBuffer = await file.arrayBuffer();
+  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+  const pdfDoc = await loadingTask.promise;
+  const numPages = pdfDoc.numPages;
+
+  if (numPages <= 1) {
+    return { numPages, pages: [] };
+  }
+
+  const limit = Math.min(numPages, maxThumbPages);
+  const pages: PdfPagePreviewInfo[] = [];
+
+  for (let p = 1; p <= limit; p++) {
+    const page = await pdfDoc.getPage(p);
+    const viewport = page.getViewport({ scale: 0.35 });
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) continue;
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
+    // @ts-expect-error RenderParameters typing compatibility with pdfjs-dist
+    await page.render({ canvasContext: context, viewport }).promise;
+    pages.push({
+      pageNumber: p,
+      thumbnailDataUrl: canvas.toDataURL('image/jpeg', 0.72),
+      widthPx: canvas.width,
+      heightPx: canvas.height
+    });
+  }
+
+  return { numPages, pages };
+}
+
+/**
+ * Renderiza la página solicitada de un archivo PDF a un lienzo de alta resolución
  * y lo convierte a DataURL PNG.
  */
-async function loadPdfFile(file: File, pageNumber = 1): Promise<{ dataUrl: string; widthPx: number; heightPx: number }> {
+async function loadPdfFile(
+  file: File,
+  pageNumber = 1
+): Promise<{ dataUrl: string; widthPx: number; heightPx: number; pageNumber: number; totalPages: number }> {
   const pdfjsLib = await getPdfJs();
   const arrayBuffer = await file.arrayBuffer();
   const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
@@ -98,20 +155,26 @@ async function loadPdfFile(file: File, pageNumber = 1): Promise<{ dataUrl: strin
   return {
     dataUrl,
     widthPx: viewport.width,
-    heightPx: viewport.height
+    heightPx: viewport.height,
+    pageNumber: validPageNum,
+    totalPages: pdfDoc.numPages
   };
 }
 
 /**
  * Convierte cualquier archivo compatible (PNG, JPG, WebP o PDF) en una entidad UnderlaySheet lista para proyectar.
  */
-export async function createUnderlaySheetFromFile(file: File, levelId: string): Promise<UnderlaySheet> {
+export async function createUnderlaySheetFromFile(
+  file: File,
+  levelId: string,
+  pageNumber = 1
+): Promise<UnderlaySheet> {
   const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
 
-  let asset: { dataUrl: string; widthPx: number; heightPx: number };
+  let asset: { dataUrl: string; widthPx: number; heightPx: number; pageNumber?: number; totalPages?: number };
 
   if (isPdf) {
-    asset = await loadPdfFile(file);
+    asset = await loadPdfFile(file, pageNumber);
   } else {
     asset = await loadImageFile(file);
   }
@@ -121,6 +184,7 @@ export async function createUnderlaySheetFromFile(file: File, levelId: string): 
     levelId,
     imageUrl: asset.dataUrl,
     fileName: file.name,
+    fileType: file.type || (isPdf ? 'application/pdf' : undefined),
     widthPx: asset.widthPx,
     heightPx: asset.heightPx,
     scaleMetersPerPx: UNDERLAY_CONSTANTS.DEFAULT_SCALE_METERS_PER_PX,
@@ -128,8 +192,65 @@ export async function createUnderlaySheetFromFile(file: File, levelId: string): 
     originWorldY: 0,
     opacity: UNDERLAY_CONSTANTS.DEFAULT_OPACITY,
     visible: true,
-    isCalibrated: false
+    isCalibrated: false,
+    pdfPageNumber: asset.pageNumber,
+    pdfTotalPages: asset.totalPages,
+    inkFilterMode: 'original'
   };
+}
+
+/**
+ * Endereza una lámina de fondo por un ángulo fino arbitrario (en grados, horario positivo),
+ * rellenando las esquinas con blanco puro para no distorsionar la binarización de tinta.
+ */
+export async function deskewUnderlayImage(
+  imageUrl: string,
+  deltaDeg: number
+): Promise<{ dataUrl: string; widthPx: number; heightPx: number }> {
+  if (Math.abs(deltaDeg) < UNDERLAY_CONSTANTS.MIN_DESKEW_ANGLE_DEG) {
+    return { dataUrl: imageUrl, widthPx: 0, heightPx: 0 };
+  }
+  if (typeof Image === 'undefined' || typeof document === 'undefined') {
+    return { dataUrl: imageUrl, widthPx: 1000, heightPx: 800 };
+  }
+
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        const rad = (deltaDeg * Math.PI) / 180;
+        const cos = Math.abs(Math.cos(rad));
+        const sin = Math.abs(Math.sin(rad));
+        const outW = Math.ceil(w * cos + h * sin);
+        const outH = Math.ceil(w * sin + h * cos);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('No se pudo inicializar contexto 2D para enderezado.');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, outW, outH);
+        ctx.translate(outW / 2, outH / 2);
+        ctx.rotate(rad);
+        ctx.drawImage(img, -w / 2, -h / 2);
+
+        resolve({
+          dataUrl: canvas.toDataURL('image/png'),
+          widthPx: outW,
+          heightPx: outH
+        });
+      } catch (err) {
+        reject(err);
+      }
+    };
+    img.onerror = () => reject(new Error('Error al cargar la lámina para enderezado fino.'));
+    img.src = imageUrl;
+  });
 }
 
 /**

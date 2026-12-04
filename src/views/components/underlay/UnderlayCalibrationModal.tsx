@@ -11,17 +11,20 @@ import { Ruler, X, Check } from 'lucide-react';
 interface UnderlayCalibrationModalProps {
   isOpen: boolean;
   initialDistanceM?: number;
+  suggestedDeskewDeg?: number;
   onClose: () => void;
-  onConfirm: (realDistanceM: number) => void;
+  onConfirm: (realDistanceM: number, options?: { autoDeskew?: boolean }) => void;
 }
 
 export const UnderlayCalibrationModal: React.FC<UnderlayCalibrationModalProps> = ({
   isOpen,
   initialDistanceM = 3.50,
+  suggestedDeskewDeg = 0,
   onClose,
   onConfirm
 }) => {
   const [distanceInput, setDistanceInput] = useState<string>(initialDistanceM.toFixed(2));
+  const [autoDeskew, setAutoDeskew] = useState<boolean>(false);
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -29,6 +32,7 @@ export const UnderlayCalibrationModal: React.FC<UnderlayCalibrationModalProps> =
     setPrevIsOpen(isOpen);
     if (isOpen) {
       setDistanceInput(initialDistanceM > 0 ? initialDistanceM.toFixed(2) : '3.50');
+      setAutoDeskew(Math.abs(suggestedDeskewDeg) >= 0.25);
     }
   }
 
@@ -48,7 +52,7 @@ export const UnderlayCalibrationModal: React.FC<UnderlayCalibrationModalProps> =
     e.preventDefault();
     const val = parseFloat(distanceInput);
     if (!isNaN(val) && val > 0) {
-      onConfirm(val);
+      onConfirm(val, { autoDeskew: Math.abs(suggestedDeskewDeg) >= 0.25 && autoDeskew });
     }
   };
 
@@ -103,6 +107,26 @@ export const UnderlayCalibrationModal: React.FC<UnderlayCalibrationModalProps> =
               Tip: Indicá la medida que figura en la cota del plano (ej. 3.00, 4.20, 5.50).
             </p>
           </div>
+
+          {Math.abs(suggestedDeskewDeg) >= 0.25 && (
+            <label className="flex items-start gap-2 p-2.5 bg-sky-50 border border-sky-200 rounded-xl cursor-pointer text-xs">
+              <input
+                type="checkbox"
+                checked={autoDeskew}
+                onChange={(e) => setAutoDeskew(e.target.checked)}
+                className="mt-0.5 rounded border-sky-300 text-blue-600 cursor-pointer"
+              />
+              <div>
+                <span className="font-bold text-sky-950 block">
+                  Enderezar plano automáticamente ({suggestedDeskewDeg > 0 ? '+' : ''}
+                  {suggestedDeskewDeg.toFixed(1)}°)
+                </span>
+                <span className="text-[10px] text-sky-700">
+                  Alinea la línea medida exactamente a horizontal o vertical.
+                </span>
+              </div>
+            </label>
+          )}
 
           {/* Botones de acción */}
           <div className="flex gap-2 pt-2">

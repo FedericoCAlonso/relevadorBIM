@@ -6,6 +6,36 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+export type UnderlayInkFilterMode = 'original' | 'highlight_color' | 'dim_architecture';
+
+export interface UnderlayInkFilterOption {
+  readonly id: UnderlayInkFilterMode;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly description: string;
+}
+
+export const UNDERLAY_INK_FILTER_OPTIONS: readonly UnderlayInkFilterOption[] = [
+  {
+    id: 'original',
+    label: 'Original',
+    shortLabel: 'Orig.',
+    description: 'Plano de fondo sin alterar colores ni contraste'
+  },
+  {
+    id: 'highlight_color',
+    label: 'Resaltar Color Eléctrico',
+    shortLabel: 'Color',
+    description: 'Realza trazos en color (rojo/azul/verde) y atenúa muros grises/negros'
+  },
+  {
+    id: 'dim_architecture',
+    label: 'Fondo Tenue',
+    shortLabel: 'Tenue',
+    description: 'Suaviza la arquitectura de fondo para priorizar el relevamiento encima'
+  }
+] as const;
+
 export interface UnderlaySheet {
   id: string;
   levelId: string;           // Cada nivel o planta puede tener su propia lámina
@@ -21,6 +51,9 @@ export interface UnderlaySheet {
   visible: boolean;          // Visibilidad activa de la lámina
   isCalibrated: boolean;     // Indica si el usuario ya calibró la escala con una cota real
   rotationDeg?: number;      // Giro angular opcional en grados
+  pdfPageNumber?: number;    // Número de página importada cuando proviene de un PDF multipágina
+  pdfTotalPages?: number;    // Total de páginas del PDF origen
+  inkFilterMode?: UnderlayInkFilterMode; // Filtro visual para resaltar capa eléctrica vs arquitectura
 }
 
 export interface CropBoxPx {
@@ -40,8 +73,41 @@ export const UNDERLAY_CONSTANTS = {
   DEFAULT_OPACITY: 0.65,
   MIN_OPACITY: 0.10,
   MAX_OPACITY: 1.0,
-  OPACITY_PRESETS: [0.30, 0.65, 0.95] as const
+  OPACITY_PRESETS: [0.30, 0.65, 0.95] as const,
+  MIN_DESKEW_ANGLE_DEG: 0.15,
+  MAX_DESKEW_ANGLE_DEG: 25.0
 } as const;
+
+/**
+ * Calcula el ángulo fino (en grados, sentido horario positivo en coordenadas SVG)
+ * necesario para enderezar un plano de fondo tomando como referencia la línea
+ * marcada entre `p1` y `p2` hacia el eje ortogonal (horizontal o vertical) más cercano.
+ * Retorna 0 si el desvío es despreciable (< 0.15°) o supera el rango razonable (> 25°).
+ */
+export function calculateDeskewAngleDeg(
+  p1: { x: number; y: number },
+  p2: { x: number; y: number }
+): number {
+  const dx = p2.x - p1.x;
+  const dy = p2.y - p1.y;
+  if (Math.hypot(dx, dy) < 1e-4) return 0;
+
+  const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const nearestOrtho = Math.round(angleDeg / 90) * 90;
+  let correction = nearestOrtho - angleDeg;
+
+  while (correction > 180) correction -= 360;
+  while (correction < -180) correction += 360;
+
+  if (
+    Math.abs(correction) < UNDERLAY_CONSTANTS.MIN_DESKEW_ANGLE_DEG ||
+    Math.abs(correction) > UNDERLAY_CONSTANTS.MAX_DESKEW_ANGLE_DEG
+  ) {
+    return 0;
+  }
+
+  return Number(correction.toFixed(2));
+}
 
 /**
  * Calcula la escala en metros por píxel basándose en dos puntos medidos

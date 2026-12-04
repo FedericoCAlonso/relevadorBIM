@@ -12,6 +12,7 @@ import { useProjectStore } from '../../../viewmodels/useProjectStore';
 import type { WallVertex, Wall, WallPlacementSnap } from '../../../models/architecture/Wall';
 import { CAD_CANVAS_PATTERN_STYLES, CAD_OVERLAY_COLORS } from '../../../config';
 import type { UnderlaySheet } from '../../../models/underlay/UnderlaySheet';
+import { resolveUnderlayVisualFilterStyle } from '../../../models/underlay/UnderlayInkFilter';
 import type { DetectedPatternMatch } from '../../../models/underlay/PatternDetector';
 import { useElectricalSequenceStore } from '../../../viewmodels/useElectricalViewModel';
 import type { SpatialElectricalNode, ConduitWaypoint } from '../../../models/electrical/ElectricalModel';
@@ -64,6 +65,7 @@ interface BimCanvasProps {
   onCancelCalibration?: () => void;
   onToggleUnderlayVisibility?: () => void;
   onCycleUnderlayOpacity?: () => void;
+  onCycleUnderlayInkFilter?: () => void;
   onStartUnderlayCalibration?: () => void;
   onOpenAdjustUnderlay?: () => void;
   isAddingDimension?: boolean;
@@ -154,6 +156,7 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
   onCancelCalibration,
   onToggleUnderlayVisibility,
   onCycleUnderlayOpacity,
+  onCycleUnderlayInkFilter,
   onStartUnderlayCalibration,
   onOpenAdjustUnderlay,
   isAddingDimension = false,
@@ -564,6 +567,11 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
               width={underlaySheet.widthPx * underlaySheet.scaleMetersPerPx * zoom}
               height={underlaySheet.heightPx * underlaySheet.scaleMetersPerPx * zoom}
               opacity={underlaySheet.opacity}
+              style={
+                underlaySheet.inkFilterMode && underlaySheet.inkFilterMode !== 'original'
+                  ? { filter: resolveUnderlayVisualFilterStyle(underlaySheet.inkFilterMode) }
+                  : undefined
+              }
               preserveAspectRatio="none"
               className="pointer-events-none select-none"
             />
@@ -891,6 +899,7 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
         onToggleSnap={onToggleSnap}
         onToggleUnderlayVisibility={onToggleUnderlayVisibility}
         onCycleUnderlayOpacity={onCycleUnderlayOpacity}
+        onCycleUnderlayInkFilter={onCycleUnderlayInkFilter}
         onStartUnderlayCalibration={onStartUnderlayCalibration}
         onOpenAdjustUnderlay={onOpenAdjustUnderlay}
         onStartPatternSampling={onStartPatternSampling}
