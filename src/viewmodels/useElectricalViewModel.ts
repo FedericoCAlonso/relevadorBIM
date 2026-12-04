@@ -18,6 +18,7 @@ import type {
   ConduitRoutingMode,
   ConduitRoutingPlane,
   ConduitMaterial,
+  ConduitVerificationStatus,
   ConductorLine,
   ConductorRole,
   ConduitWaypoint
@@ -45,9 +46,12 @@ import {
   PANEL_PRESETS,
   INSTALLATION_STATE_OPTIONS,
   CONDUIT_ROUTING_PLANE_OPTIONS,
+  CONDUIT_VERIFICATION_OPTIONS,
+  isConduitPresumed,
   STANDARD_CUSTOM_CONDUIT_SIZES,
   calculateConduitUsefulArea
 } from '../models/electrical/electricalStandards';
+import { recalculatePresumedConduits } from '../models/electrical/presumedConduitGenerator';
 import {
   generateNextUniqueLabelInCircuit,
   formatElementLabel,
@@ -80,6 +84,8 @@ export interface ElectricalSequenceStoreState {
   sequenceConduitDiameterMM: number;
   sequenceRoutingMode: ConduitRoutingMode;
   sequenceRoutingPlane: ConduitRoutingPlane;
+  chainConnectConduits: boolean;
+  sequenceVerificationStatus: ConduitVerificationStatus;
   lastPlacedElementId: string | null;
 
   setSequencePrefix: (prefix: string) => void;
@@ -91,6 +97,8 @@ export interface ElectricalSequenceStoreState {
   setSequenceConduitDiameterMM: (diameterMM: number) => void;
   setSequenceRoutingMode: (mode: ConduitRoutingMode) => void;
   setSequenceRoutingPlane: (plane: ConduitRoutingPlane) => void;
+  setChainConnectConduits: (chainConnect: boolean) => void;
+  setSequenceVerificationStatus: (status: ConduitVerificationStatus) => void;
   setLastPlacedElementId: (elementId: string | null) => void;
   resetSequence: () => void;
   resetAllSequenceState: () => void;
@@ -105,6 +113,8 @@ export const useElectricalSequenceStore = create<ElectricalSequenceStoreState>((
   sequenceConduitDiameterMM: 19,
   sequenceRoutingMode: 'schematic_arc',
   sequenceRoutingPlane: 'ceiling_slab',
+  chainConnectConduits: true,
+  sequenceVerificationStatus: 'verified',
   lastPlacedElementId: null,
 
   setSequencePrefix: (sequencePrefix) => set({ sequencePrefix }),
@@ -124,6 +134,8 @@ export const useElectricalSequenceStore = create<ElectricalSequenceStoreState>((
   setSequenceConduitDiameterMM: (sequenceConduitDiameterMM) => set({ sequenceConduitDiameterMM }),
   setSequenceRoutingMode: (sequenceRoutingMode) => set({ sequenceRoutingMode }),
   setSequenceRoutingPlane: (sequenceRoutingPlane) => set({ sequenceRoutingPlane }),
+  setChainConnectConduits: (chainConnectConduits) => set({ chainConnectConduits }),
+  setSequenceVerificationStatus: (sequenceVerificationStatus) => set({ sequenceVerificationStatus }),
   setLastPlacedElementId: (lastPlacedElementId) => set({ lastPlacedElementId }),
   resetSequence: () => set({ lastPlacedElementId: null }),
   resetAllSequenceState: () =>
@@ -131,6 +143,8 @@ export const useElectricalSequenceStore = create<ElectricalSequenceStoreState>((
       lastPlacedElementId: null,
       sequenceRoutingMode: 'schematic_arc',
       sequenceRoutingPlane: 'ceiling_slab',
+      chainConnectConduits: true,
+      sequenceVerificationStatus: 'verified',
       sequencePrefix: 'B',
       sequenceCircuitId: null,
       sequencePassingCircuitIds: [],
@@ -426,7 +440,8 @@ export function placeElectricalElementInStore(
         isVerticalRiser,
         conductors,
         routingMode: sequenceStore.sequenceRoutingMode,
-        routingPlane: resolveDefaultRoutingPlane(prevElement, newElement, sequenceStore.sequenceRoutingPlane)
+        routingPlane: resolveDefaultRoutingPlane(prevElement, newElement, sequenceStore.sequenceRoutingPlane),
+        verificationStatus: sequenceStore.sequenceVerificationStatus
       });
     }
   }
@@ -444,6 +459,9 @@ export function useElectricalViewModel() {
     deleteElectricalElement,
     updateConduit,
     deleteConduit,
+    batchUpdateConduits,
+    replacePresumedConduits,
+    clearPresumedConduits,
     addConduitType,
     removeConduitType,
     addCableType,
@@ -966,6 +984,76 @@ export function useElectricalViewModel() {
     [project.circuits, project.panels, labelDisplayMode]
   );
 
+  const presumedConduitsInActiveLevel = useMemo(
+    () =>
+      project.conduits.filter(
+        (c) =>
+          isConduitPresumed(c) &&
+          (c.fromLevelId === project.activeLevelId || c.toLevelId === project.activeLevelId)
+      ),
+    [project.conduits, project.activeLevelId]
+  );
+
+  const generateOrRecalculatePresumedConduits = useCallback(
+    (circuitId?: string): number => {
+      const { generatedConduits } = recalculatePresumedConduits({
+        project,
+        levelId: project.activeLevelId,
+        circuitId,
+        defaultMaterial: sequenceStore.sequenceConduitMaterial,
+        defaultDiameterMM: sequenceStore.sequenceConduitDiameterMM,
+        defaultRoutingMode: sequenceStore.sequenceRoutingMode,
+        defaultRoutingPlane: sequenceStore.sequenceRoutingPlane
+      });
+      replacePresumedConduits({
+        levelId: project.activeLevelId,
+        circuitId,
+        newConduits: generatedConduits
+      });
+      return generatedConduits.length;
+    },
+    [
+      project,
+      sequenceStore.sequenceConduitMaterial,
+      sequenceStore.sequenceConduitDiameterMM,
+      sequenceStore.sequenceRoutingMode,
+      sequenceStore.sequenceRoutingPlane,
+      replacePresumedConduits
+    ]
+  );
+
+  const confirmAllPresumedConduits = useCallback(
+    (circuitId?: string): number => {
+      const targetIds = presumedConduitsInActiveLevel
+        .filter(
+          (c) =>
+            !circuitId || c.circuitId === circuitId || Boolean(c.circuitIds?.includes(circuitId))
+        )
+        .map((c) => c.id);
+      if (targetIds.length === 0) return 0;
+      batchUpdateConduits(targetIds, { verificationStatus: 'verified' });
+      return targetIds.length;
+    },
+    [presumedConduitsInActiveLevel, batchUpdateConduits]
+  );
+
+  const clearPresumedConduitsInActiveLevel = useCallback(
+    (circuitId?: string) => {
+      clearPresumedConduits({
+        levelId: project.activeLevelId,
+        circuitId
+      });
+    },
+    [project.activeLevelId, clearPresumedConduits]
+  );
+
+  const setConduitVerificationStatus = useCallback(
+    (conduitId: string, verificationStatus: ConduitVerificationStatus) => {
+      updateConduit(conduitId, { verificationStatus });
+    },
+    [updateConduit]
+  );
+
   return {
     // Estado del modelo reactivo
     selectedElement,
@@ -1002,6 +1090,8 @@ export function useElectricalViewModel() {
       conduitDiameterMM: sequenceStore.sequenceConduitDiameterMM,
       routingMode: sequenceStore.sequenceRoutingMode,
       routingPlane: sequenceStore.sequenceRoutingPlane,
+      chainConnectConduits: sequenceStore.chainConnectConduits,
+      verificationStatus: sequenceStore.sequenceVerificationStatus,
       lastPlacedElementId: sequenceStore.lastPlacedElementId,
       nextSuggestedLabel,
       setPrefix: sequenceStore.setSequencePrefix,
@@ -1013,6 +1103,8 @@ export function useElectricalViewModel() {
       setConduitDiameterMM: sequenceStore.setSequenceConduitDiameterMM,
       setRoutingMode: sequenceStore.setSequenceRoutingMode,
       setRoutingPlane: sequenceStore.setSequenceRoutingPlane,
+      setChainConnectConduits: sequenceStore.setChainConnectConduits,
+      setVerificationStatus: sequenceStore.setSequenceVerificationStatus,
       setLastPlacedElementId: sequenceStore.setLastPlacedElementId,
       resetSequence: sequenceStore.resetSequence
     },
@@ -1042,6 +1134,7 @@ export function useElectricalViewModel() {
       panelPresets: PANEL_PRESETS,
       installationStates: INSTALLATION_STATE_OPTIONS,
       routingPlanes: CONDUIT_ROUTING_PLANE_OPTIONS,
+      conduitVerificationOptions: CONDUIT_VERIFICATION_OPTIONS,
       standardCustomConduitSizes: STANDARD_CUSTOM_CONDUIT_SIZES,
       calculateUsefulArea: calculateConduitUsefulArea
     },
@@ -1077,6 +1170,11 @@ export function useElectricalViewModel() {
     setConduitRiserTerminal,
     setConduitWaypoints,
     autoRouteConduitWithAStar,
+    setConduitVerificationStatus,
+    presumedConduitsCountInActiveLevel: presumedConduitsInActiveLevel.length,
+    generateOrRecalculatePresumedConduits,
+    confirmAllPresumedConduits,
+    clearPresumedConduitsInActiveLevel,
 
     // Gestión de Tableros Eléctricos
     panels: project.panels,

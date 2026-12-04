@@ -15,7 +15,8 @@ import {
   getConductorColorLabel,
   calculateProjectLimitSurface,
   formatConduitSizeLabel,
-  isConduitPipe
+  isConduitPipe,
+  isConduitPresumed
 } from '../models/electrical/electricalStandards';
 import { escapeCsvCell } from './materialExportService';
 
@@ -43,18 +44,29 @@ export interface ComputoMetricoExport {
     areaM2: number;
     bocasCount: number;
   }[];
+  cañeriasVerificadasMetros?: number;
+  cañeriasPresuntasMetros?: number;
+  tramosVerificadosCount?: number;
+  tramosPresuntosCount?: number;
+  includePresumed?: boolean;
   circuitIdFilter?: string | null;
   timestamp: number;
 }
 
+export interface ComputoCotizadorOptions {
+  includePresumed?: boolean;
+}
+
 /**
  * Genera el cómputo métrico completo del proyecto listo para cotizar.
- * Opcionalmente puede filtrarse por un circuito específico.
+ * Opcionalmente puede filtrarse por un circuito específico y controlar la inclusión de tramos presuntos.
  */
 export function generarComputoCotizador(
   project: BuildingProject,
-  circuitIdFilter?: string
+  circuitIdFilter?: string,
+  options?: ComputoCotizadorOptions
 ): ComputoMetricoExport {
+  const includePresumed = options?.includePresumed ?? true;
   const verticesMap = new Map(project.vertices.map(v => [v.id, v]));
   const levelsMap = new Map(project.levels.map(l => [l.id, l]));
 
@@ -93,6 +105,11 @@ export function generarComputoCotizador(
     totalMetros: 0
   };
 
+  let cañeriasVerificadasMetros = 0;
+  let cañeriasPresuntasMetros = 0;
+  let tramosVerificadosCount = 0;
+  let tramosPresuntosCount = 0;
+
   for (const conduit of project.conduits) {
     const elFrom = nodesMap.get(conduit.fromElementId);
     const elTo = nodesMap.get(conduit.toElementId);
@@ -111,6 +128,16 @@ export function generarComputoCotizador(
       levelsMap,
       spaces: project.spaces
     });
+
+    const presumed = isConduitPresumed(conduit);
+    if (presumed) {
+      cañeriasPresuntasMetros += len;
+      tramosPresuntosCount += 1;
+      if (!includePresumed) continue;
+    } else {
+      cañeriasVerificadasMetros += len;
+      tramosVerificadosCount += 1;
+    }
 
     // Agrupar cañerías por diámetro o dimensión de bandeja (acumulación sin deriva de redondeo)
     const isTray =
@@ -224,6 +251,11 @@ export function generarComputoCotizador(
     conductoresPorSeccionM,
     conductoresDetallados,
     ambientesComputados,
+    cañeriasVerificadasMetros: Number(cañeriasVerificadasMetros.toFixed(1)),
+    cañeriasPresuntasMetros: Number(cañeriasPresuntasMetros.toFixed(1)),
+    tramosVerificadosCount,
+    tramosPresuntosCount,
+    includePresumed,
     circuitIdFilter: circuitIdFilter || null,
     timestamp: Date.now()
   };
@@ -244,6 +276,14 @@ export function exportComputoToCsv(computo: ComputoMetricoExport): string {
   rows.push(`Superficie Cubierta Relevada:;${computo.superficieTotalM2} m²`);
   if (computo.circuitIdFilter) {
     rows.push(`Filtro Circuito Activo:;${escapeCsvCell(computo.circuitIdFilter)}`);
+  }
+  if ((computo.tramosPresuntosCount ?? 0) > 0) {
+    rows.push(
+      `Tramos Verificados:;${computo.tramosVerificadosCount ?? 0} (${computo.cañeriasVerificadasMetros ?? 0} m)`
+    );
+    rows.push(
+      `Tramos Presuntos:;${computo.tramosPresuntosCount ?? 0} (${computo.cañeriasPresuntasMetros ?? 0} m)${computo.includePresumed === false ? ' [Excluidos]' : ' [Incluidos]'}`
+    );
   }
   rows.push(``);
 

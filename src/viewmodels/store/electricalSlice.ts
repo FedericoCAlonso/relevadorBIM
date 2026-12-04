@@ -11,6 +11,7 @@
 
 import { applyBranchUpdates, syncPassingCircuits } from '../../models/electrical/electricalBranch';
 import { deriveConduitConductors } from '../../models/electrical/electricalConductorDerivation';
+import { isConduitPresumed } from '../../models/electrical/electricalStandards';
 import { buildDefaultPanelsAndCircuits } from '../../models/architecture/projectMigration';
 import type { ElectricalSlice, StoreGet, StoreSet } from './storeTypes';
 
@@ -278,6 +279,79 @@ export function createElectricalSlice(set: StoreSet, get: StoreGet): ElectricalS
             conduits: updatedConduits,
             meta: { ...state.project.meta, updatedAt: Date.now() }
           }
+        };
+      }),
+
+    replacePresumedConduits: ({ levelId, circuitId, newConduits }) =>
+      set((state) => {
+        const kept = state.project.conduits.filter((c) => {
+          if (!isConduitPresumed(c)) return true;
+          const inLevel = c.fromLevelId === levelId || c.toLevelId === levelId;
+          if (!inLevel) return true;
+          if (circuitId) {
+            const matches =
+              c.circuitId === circuitId || Boolean(c.circuitIds?.includes(circuitId));
+            return !matches;
+          }
+          return false;
+        });
+
+        const combined = [...kept, ...newConduits];
+        const synced = syncPassingCircuits({
+          elements: state.project.electricalElements,
+          conduits: combined
+        });
+        const remainingIds = new Set(synced.updatedConduits.map((c) => c.id));
+        return {
+          project: {
+            ...state.project,
+            electricalElements: synced.updatedElements,
+            conduits: synced.updatedConduits,
+            meta: { ...state.project.meta, updatedAt: Date.now() }
+          },
+          selectedEntity:
+            state.selectedEntity?.type === 'conduit' && !remainingIds.has(state.selectedEntity.id)
+              ? null
+              : state.selectedEntity,
+          selectedEntities: state.selectedEntities.filter(
+            (e) => e.type !== 'conduit' || remainingIds.has(e.id)
+          )
+        };
+      }),
+
+    clearPresumedConduits: ({ levelId, circuitId }) =>
+      set((state) => {
+        const remainingConduits = state.project.conduits.filter((c) => {
+          if (!isConduitPresumed(c)) return true;
+          const inLevel = c.fromLevelId === levelId || c.toLevelId === levelId;
+          if (!inLevel) return true;
+          if (circuitId) {
+            const matches =
+              c.circuitId === circuitId || Boolean(c.circuitIds?.includes(circuitId));
+            return !matches;
+          }
+          return false;
+        });
+
+        const synced = syncPassingCircuits({
+          elements: state.project.electricalElements,
+          conduits: remainingConduits
+        });
+        const remainingIds = new Set(synced.updatedConduits.map((c) => c.id));
+        return {
+          project: {
+            ...state.project,
+            electricalElements: synced.updatedElements,
+            conduits: synced.updatedConduits,
+            meta: { ...state.project.meta, updatedAt: Date.now() }
+          },
+          selectedEntity:
+            state.selectedEntity?.type === 'conduit' && !remainingIds.has(state.selectedEntity.id)
+              ? null
+              : state.selectedEntity,
+          selectedEntities: state.selectedEntities.filter(
+            (e) => e.type !== 'conduit' || remainingIds.has(e.id)
+          )
         };
       }),
 

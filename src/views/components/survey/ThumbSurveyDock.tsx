@@ -22,7 +22,7 @@ import { confirmAction } from '../../../viewmodels/useDialogStore';
 import type { RelativeTurnType } from '../../../viewmodels/useSurveyViewModel';
 import type { OpeningSwing } from '../../../models/architecture/Opening';
 import { type DimensionLine, calculateDimensionDistance } from '../../../models/architecture/DimensionLine';
-import type { ConduitRoutingMode, ConduitRoutingPlane } from '../../../models/electrical/ElectricalModel';
+import type { ConduitRoutingMode, ConduitRoutingPlane, ConduitVerificationStatus } from '../../../models/electrical/ElectricalModel';
 import { getWallLength, flipWallMountedNodeSide, type WallJustification } from '../../../models/architecture/Wall';
 import {
   createDefaultVerticalPortal,
@@ -78,11 +78,16 @@ interface ThumbSurveyDockProps {
   pendingConduitWaypoints?: Array<{ x: number; y: number }>;
   onUndoConduitWaypoint?: () => void;
   onClearConduitWaypoints?: () => void;
+  onBreakConduitChain?: () => void;
   onCancelConnectingConduit?: () => void;
   sequenceRoutingMode?: ConduitRoutingMode;
   onChangeSequenceRoutingMode?: (mode: ConduitRoutingMode) => void;
   sequenceRoutingPlane?: ConduitRoutingPlane;
   onChangeSequenceRoutingPlane?: (plane: ConduitRoutingPlane) => void;
+  chainConnectConduits?: boolean;
+  onChangeChainConnectConduits?: (chainConnect: boolean) => void;
+  sequenceVerificationStatus?: ConduitVerificationStatus;
+  onChangeSequenceVerificationStatus?: (status: ConduitVerificationStatus) => void;
   sequencePrefix?: string;
   onChangeSequencePrefix?: (prefix: string) => void;
   sequenceCircuitId?: string | null;
@@ -118,11 +123,16 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
   pendingConduitWaypoints = [],
   onUndoConduitWaypoint,
   onClearConduitWaypoints,
+  onBreakConduitChain,
   onCancelConnectingConduit,
   sequenceRoutingMode = 'schematic_arc',
   onChangeSequenceRoutingMode,
   sequenceRoutingPlane = 'ceiling_slab',
   onChangeSequenceRoutingPlane,
+  chainConnectConduits = true,
+  onChangeChainConnectConduits,
+  sequenceVerificationStatus = 'verified',
+  onChangeSequenceVerificationStatus,
   sequencePrefix = 'B',
   onChangeSequencePrefix,
   sequenceCircuitId = null,
@@ -170,7 +180,13 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
     deleteVerticalPortal
   } = useProjectStore();
 
-  const { conduitOccupancy } = useElectricalViewModel();
+  const {
+    conduitOccupancy,
+    presumedConduitsCountInActiveLevel,
+    generateOrRecalculatePresumedConduits,
+    confirmAllPresumedConduits,
+    setConduitVerificationStatus
+  } = useElectricalViewModel();
 
   const [dockMode, setDockMode] = useState<'survey' | 'electrical'>('survey');
   const [activeCategory, setActiveCategory] = useState<string>('iluminacion');
@@ -423,6 +439,54 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
             >
               <Undo2 size={12} />
               <span>{pendingConduitWaypoints.length}</span>
+            </button>
+          )}
+
+          {/* Modo Cadena Continua */}
+          {onChangeChainConnectConduits && (
+            <button
+              type="button"
+              onClick={() => onChangeChainConnectConduits(!chainConnectConduits)}
+              className={`px-2.5 py-1 rounded-xl text-xs font-bold border shrink-0 cursor-pointer transition-colors ${
+                chainConnectConduits
+                  ? 'bg-emerald-950/90 border-emerald-500 text-emerald-300'
+                  : 'bg-slate-800 border-slate-700 text-slate-300'
+              }`}
+              title="Cadena continua: la boca tocada sigue como inicio del siguiente tramo"
+            >
+              {chainConnectConduits ? '🔗 Cadena' : '⇄ Pares'}
+            </button>
+          )}
+
+          {/* Soltar rama actual en modo cadena */}
+          {chainConnectConduits && pendingConduitStartId && onBreakConduitChain && (
+            <button
+              type="button"
+              onClick={onBreakConduitChain}
+              className="px-2.5 py-1 bg-slate-800 border border-slate-600 text-slate-200 rounded-xl text-xs font-bold shrink-0 cursor-pointer"
+              title="Soltar boca actual para iniciar otra rama"
+            >
+              ✂ Rama
+            </button>
+          )}
+
+          {/* Estado Real / Presunto */}
+          {onChangeSequenceVerificationStatus && (
+            <button
+              type="button"
+              onClick={() =>
+                onChangeSequenceVerificationStatus(
+                  sequenceVerificationStatus === 'presumed' ? 'verified' : 'presumed'
+                )
+              }
+              className={`px-2.5 py-1 rounded-xl text-xs font-bold border shrink-0 cursor-pointer transition-colors ${
+                sequenceVerificationStatus === 'presumed'
+                  ? 'bg-violet-950/90 border-violet-500 text-violet-200'
+                  : 'bg-slate-800 border-slate-700 text-slate-200'
+              }`}
+              title="Alternar entre tramo Real (verificado) y Presunto (estimado)"
+            >
+              {sequenceVerificationStatus === 'presumed' ? '⋯ Presunto' : '— Real'}
             </button>
           )}
 
@@ -976,6 +1040,11 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
                   <Cable size={14} className="text-amber-500 shrink-0" />
                   <span className="font-bold shrink-0">Canalización:</span>
                   <span className="font-mono font-bold text-amber-700 shrink-0">Ø{selectedConduit.diameterMM}mm</span>
+                  {selectedConduit.verificationStatus === 'presumed' && (
+                    <span className="bg-violet-100 text-violet-900 border border-violet-200 px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0">
+                      Presunto
+                    </span>
+                  )}
                   {selectedConduit.routingMode === 'orthogonal' && (
                     <span className="bg-amber-100 text-amber-900 border border-amber-200 px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0">
                       90° {selectedConduit.waypoints?.length ? `· ${selectedConduit.waypoints.length} pts` : ''}
@@ -992,6 +1061,24 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5 w-full min-w-0">
+                {/* Confirmar o alternar Presunto/Real */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setConduitVerificationStatus(
+                      selectedConduit.id,
+                      selectedConduit.verificationStatus === 'presumed' ? 'verified' : 'presumed'
+                    )
+                  }
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1 shrink-0 cursor-pointer ${
+                    selectedConduit.verificationStatus === 'presumed'
+                      ? 'bg-emerald-600 text-white border-emerald-700'
+                      : 'bg-slate-100 text-slate-700 border-slate-300'
+                  }`}
+                >
+                  {selectedConduit.verificationStatus === 'presumed' ? '✓ Confirmar Real' : '⋯ Marcar Presunto'}
+                </button>
+
                 {/* Conmutador Geometría */}
                 <button
                   type="button"
@@ -1392,6 +1479,24 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
                 <span className="hidden sm:inline">Tableros & Circ</span>
                 <span className="sm:hidden">Circs</span>
                 <span>({project.circuits?.length ?? 0})</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => generateOrRecalculatePresumedConduits()}
+              className="flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-xl text-[11px] font-bold bg-violet-50 text-violet-800 hover:bg-violet-100 border border-violet-200 transition-all cursor-pointer shrink-0"
+              title="Generar o recalcular tendido presunto (estimado)"
+            >
+              <span>⋯ {presumedConduitsCountInActiveLevel > 0 ? `Pres.(${presumedConduitsCountInActiveLevel})` : 'Estimar'}</span>
+            </button>
+            {presumedConduitsCountInActiveLevel > 0 && (
+              <button
+                type="button"
+                onClick={() => confirmAllPresumedConduits()}
+                className="flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition-all cursor-pointer shrink-0"
+                title="Confirmar todos los tramos presuntos del nivel como reales"
+              >
+                <span>✓ Real</span>
               </button>
             )}
             <button

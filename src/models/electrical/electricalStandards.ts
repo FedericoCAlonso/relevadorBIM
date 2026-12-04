@@ -21,7 +21,9 @@ import type {
   PhaseConductorColor,
   CircuitType,
   PanelType,
-  ConduitRoutingPlane
+  ConduitRoutingPlane,
+  ConduitVerificationStatus,
+  Conduit
 } from './ElectricalModel';
 import { DEFAULT_OPENING_TYPES } from '../architecture/openingPresets';
 import type { Space, SpaceCoverType } from '../architecture/Space';
@@ -135,6 +137,24 @@ export const CONDUIT_ROUTING_PLANE_OPTIONS: readonly ConduitRoutingPlaneOption[]
   { id: 'wall', label: '🧱 En Pared' },
   { id: 'underground', label: '⬇ Subterráneo' }
 ];
+
+export interface ConduitVerificationOption {
+  readonly id: ConduitVerificationStatus;
+  readonly label: string;
+  readonly shortLabel: string;
+}
+
+export const CONDUIT_VERIFICATION_OPTIONS: readonly ConduitVerificationOption[] = [
+  { id: 'verified', label: 'Verificado (Real)', shortLabel: 'Real' },
+  { id: 'presumed', label: 'Presunto (Estimado)', shortLabel: 'Presunto' }
+];
+
+/**
+ * Determina si una canalización se encuentra en estado presunto / estimado.
+ */
+export function isConduitPresumed(conduit: Pick<Conduit, 'verificationStatus'>): boolean {
+  return conduit.verificationStatus === 'presumed';
+}
 
 export interface CircuitPreset {
   readonly type: CircuitType;

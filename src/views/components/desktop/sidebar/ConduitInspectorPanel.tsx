@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Cable, SlidersHorizontal, GitBranch, Trash2, Compass, Info } from 'lucide-react';
+import { Cable, SlidersHorizontal, GitBranch, Trash2, Compass, Info, Check } from 'lucide-react';
 import {
   CONDUIT_QUICK_DIAMETERS,
   CONDUIT_MATERIALS_CATALOG,
@@ -36,6 +36,8 @@ export const ConduitInspectorPanel: React.FC<ConduitInspectorPanelProps> = memo(
     conduitFromElement,
     conduitToElement,
     conduitRouteStats,
+    catalogs,
+    setConduitVerificationStatus,
     autoRouteConduitWithAStar
   } = useElectricalViewModel();
 
@@ -91,6 +93,47 @@ export const ConduitInspectorPanel: React.FC<ConduitInspectorPanelProps> = memo(
             <Trash2 size={15} />
           </button>
         </div>
+      </div>
+
+      {/* Estado de Relevamiento: Verificado vs. Presunto */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between">
+          <label className="text-[10px] font-bold text-amber-950">CERTEZA DEL RECORRIDO</label>
+          <span className="text-[10px] font-mono text-amber-800">
+            {selectedConduit.verificationStatus === 'presumed' ? 'Presunto (⋯)' : 'Verificado (—)'}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          {catalogs.conduitVerificationOptions.map((opt) => {
+            const active = (selectedConduit.verificationStatus ?? 'verified') === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setConduitVerificationStatus(selectedConduit.id, opt.id)}
+                className={`py-1.5 px-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  active
+                    ? opt.id === 'presumed'
+                      ? 'bg-violet-600 text-white border-violet-700 shadow-xs'
+                      : 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
+                    : 'bg-white text-slate-700 border-amber-200 hover:bg-amber-100/50'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+        {selectedConduit.verificationStatus === 'presumed' && (
+          <button
+            type="button"
+            onClick={() => setConduitVerificationStatus(selectedConduit.id, 'verified')}
+            className="w-full py-1.5 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+          >
+            <Check size={13} />
+            <span>Confirmar tramo como real</span>
+          </button>
+        )}
       </div>
 
       {/* Diámetro de Cañería */}

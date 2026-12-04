@@ -183,6 +183,8 @@ export interface ConduitWaypoint {
 
 export type ConduitRoutingMode = 'orthogonal' | 'schematic_arc';
 
+export type ConduitVerificationStatus = 'presumed' | 'verified';
+
 export interface ConduitElevationPoint {
   /** Coordenada métrica a lo largo del eje del muro desde el vértice de origen */
   u: number;
@@ -222,6 +224,7 @@ export interface Conduit {
   additionalLengthM?: number; // Metros adicionales restantes cargados a mano (ej: hasta subsuelo o azotea)
   targetDescription?: string; // Descripción del destino de montante (ej: "A Tablero General")
   status?: 'existente' | 'proyectado' | 'a_reemplazar'; // Estado de relevamiento físico
+  verificationStatus?: ConduitVerificationStatus; // Certeza del recorrido ('presumed' = estimado/tentativo, 'verified' = verificado/real; default implícito: 'verified')
   notes?: string;
 }
 

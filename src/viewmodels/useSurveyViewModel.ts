@@ -493,11 +493,12 @@ export function useSurveyViewModel() {
 
           const fromCircuitId = getSpatialNodeCircuitId(fromEl);
           const toCircuitId = getSpatialNodeCircuitId(toEl);
-          const inheritedCircuitId = fromCircuitId || toCircuitId || project.circuits[0]?.id || null;
+          const seqStore = useElectricalSequenceStore.getState();
+          const inheritedCircuitId =
+            fromCircuitId || toCircuitId || seqStore.sequenceCircuitId || project.circuits[0]?.id || null;
           const circ = project.circuits.find((c) => c.id === inheritedCircuitId);
           const wireSec = circ?.wireSectionBaseMM2 || 2.5;
 
-          const seqStore = useElectricalSequenceStore.getState();
           const seqMode = seqStore.sequenceRoutingMode || 'schematic_arc';
           const seqPlane = resolveDefaultRoutingPlane(
             fromEl,
@@ -506,6 +507,7 @@ export function useSurveyViewModel() {
           );
           const seqDiam = seqStore.sequenceConduitDiameterMM || DEFAULT_CONDUIT_DIAMETER_MM;
           const seqMat = seqStore.sequenceConduitMaterial || DEFAULT_CONDUIT_MATERIAL;
+          const seqVerification = seqStore.sequenceVerificationStatus || 'verified';
 
           if (targetConduitIdToRedesign) {
             updateConduit(targetConduitIdToRedesign, {
@@ -537,6 +539,7 @@ export function useSurveyViewModel() {
             isVerticalRiser: false,
             routingMode: seqMode,
             routingPlane: seqPlane,
+            verificationStatus: seqVerification,
             waypoints: seqMode !== 'schematic_arc' && pendingConduitWaypoints.length > 0 ? [...pendingConduitWaypoints] : undefined,
             conductors: []
           };
@@ -556,9 +559,14 @@ export function useSurveyViewModel() {
               { role: 'pe', sectionMM2: wireSec, color: AEA_CONDUCTOR_COLORS.pe }
             ]
           });
-          setPendingConduitStartId(null);
           setPendingConduitWaypoints([]);
-          setSelectedEntity({ type: 'conduit', id: newConduitId });
+          if (seqStore.chainConnectConduits) {
+            setPendingConduitStartId(elementId);
+            setSelectedEntity({ type: isPanel ? 'panel' : 'electrical_element', id: elementId });
+          } else {
+            setPendingConduitStartId(null);
+            setSelectedEntity({ type: 'conduit', id: newConduitId });
+          }
         }
       } else {
         setSelectedEntity({ type: isPanel ? 'panel' : 'electrical_element', id: elementId });
@@ -650,6 +658,7 @@ export function useSurveyViewModel() {
         manualLengthM: defaultTotalLengthM,
         routingMode: seqMode,
         routingPlane: seqPlane,
+        verificationStatus: seqStore.sequenceVerificationStatus || 'verified',
         waypoints: seqMode !== 'schematic_arc' && pendingConduitWaypoints.length > 0 ? [...pendingConduitWaypoints] : undefined,
         targetDescription: targetDescription || 'A Tablero General',
         defaultCableStandard: 'IRAM_NM_247_3',
@@ -680,6 +689,11 @@ export function useSurveyViewModel() {
     ]
   );
 
+  const breakConduitChain = useCallback(() => {
+    setPendingConduitStartId(null);
+    setPendingConduitWaypoints([]);
+  }, []);
+
   return {
     relativeTurn,
     setRelativeTurn,
@@ -704,6 +718,7 @@ export function useSurveyViewModel() {
     addConduitWaypoint,
     undoLastConduitWaypoint,
     clearConduitWaypoints,
+    breakConduitChain,
     cancelConduitConnection,
     commitConduitWithTerminalReference,
     editingConduitRouteId,

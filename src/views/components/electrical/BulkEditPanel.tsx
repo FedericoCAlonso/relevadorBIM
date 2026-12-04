@@ -12,8 +12,8 @@ import React, { useState, useMemo } from 'react';
 import { DEFAULT_CONDUIT_MATERIAL } from '../../../config';
 import { useProjectStore } from '../../../viewmodels/useProjectStore';
 import { confirmAction } from '../../../viewmodels/useDialogStore';
-import { getSizesForConduitType } from '../../../models/electrical/electricalStandards';
-import type { ConduitMaterial } from '../../../models/electrical/ElectricalModel';
+import { getSizesForConduitType, CONDUIT_VERIFICATION_OPTIONS } from '../../../models/electrical/electricalStandards';
+import type { ConduitMaterial, ConduitVerificationStatus } from '../../../models/electrical/ElectricalModel';
 import {
   Layers,
   Zap,
@@ -132,6 +132,17 @@ export const BulkEditPanel: React.FC<BulkEditPanelProps> = ({ onDeselectAll }) =
     if (selectedConduitIds.length === 0) return;
     batchUpdateConduits(selectedConduitIds, { diameterMM });
     showFeedback(`Calibre actualizado a Ø ${diameterMM} mm en ${selectedConduitIds.length} caños.`);
+  };
+
+  // Manejo de cambio masivo de certeza del recorrido (Presunto / Verificado)
+  const handleBatchChangeVerification = (verificationStatus: ConduitVerificationStatus) => {
+    if (selectedConduitIds.length === 0) return;
+    batchUpdateConduits(selectedConduitIds, { verificationStatus });
+    showFeedback(
+      verificationStatus === 'verified'
+        ? `${selectedConduitIds.length} tramos confirmados como reales.`
+        : `${selectedConduitIds.length} tramos marcados como presuntos.`
+    );
   };
 
   // Manejo de cambio masivo de estado
@@ -295,6 +306,27 @@ export const BulkEditPanel: React.FC<BulkEditPanelProps> = ({ onDeselectAll }) =
             <Cable size={13} className="text-blue-500" />
             Propiedades de Cañerías ({selectedConduitIds.length} seleccionados)
           </span>
+
+          {/* Certeza de relevamiento en lote */}
+          <div>
+            <span className="text-[10px] text-slate-500 block mb-1">Certeza del Recorrido</span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {CONDUIT_VERIFICATION_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleBatchChangeVerification(opt.id)}
+                  className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                    opt.id === 'verified'
+                      ? 'bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border-emerald-200'
+                      : 'bg-violet-50 hover:bg-violet-600 text-violet-800 hover:text-white border-violet-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {/* Material */}
           <div>

@@ -6,6 +6,7 @@
 import React from 'react';
 import type {
   ConduitRoutingMode,
+  ConduitVerificationStatus,
   SpatialElectricalNode
 } from '../../../../models/electrical/ElectricalModel';
 
@@ -15,11 +16,16 @@ interface CanvasModeBannersProps {
   pendingConduitStartId: string | null;
   pendingConduitWaypoints: ReadonlyArray<{ x: number; y: number }>;
   sequenceRoutingMode: ConduitRoutingMode;
+  chainConnectConduits?: boolean;
+  sequenceVerificationStatus?: ConduitVerificationStatus;
   hoverWorldPos: { x: number; y: number } | null;
   elementsMap: Map<string, SpatialElectricalNode>;
   onUndoConduitWaypoint?: () => void;
   onClearConduitWaypoints?: () => void;
+  onBreakConduitChain?: () => void;
   onSetSequenceRoutingMode: (mode: ConduitRoutingMode) => void;
+  onSetChainConnectConduits?: (chainConnect: boolean) => void;
+  onSetSequenceVerificationStatus?: (status: ConduitVerificationStatus) => void;
   onCommitConduitWithTerminalReference?: (pos: { x: number; y: number }) => void;
   onCancelConnectingConduit?: () => void;
   isCalibratingUnderlay: boolean;
@@ -49,11 +55,16 @@ export const CanvasModeBanners: React.FC<CanvasModeBannersProps> = React.memo(
     pendingConduitStartId,
     pendingConduitWaypoints,
     sequenceRoutingMode,
+    chainConnectConduits = true,
+    sequenceVerificationStatus = 'verified',
     hoverWorldPos,
     elementsMap,
     onUndoConduitWaypoint,
     onClearConduitWaypoints,
+    onBreakConduitChain,
     onSetSequenceRoutingMode,
+    onSetChainConnectConduits,
+    onSetSequenceVerificationStatus,
     onCommitConduitWithTerminalReference,
     onCancelConnectingConduit,
     isCalibratingUnderlay,
@@ -123,6 +134,55 @@ export const CanvasModeBanners: React.FC<CanvasModeBannersProps> = React.memo(
             >
               {sequenceRoutingMode === 'orthogonal' ? '📐 90° Ortogonal' : '⌒ Arco AEA'}
             </button>
+            {onSetChainConnectConduits && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSetChainConnectConduits(!chainConnectConduits);
+                }}
+                className={`px-2 py-0.5 rounded-full border text-[11px] font-mono cursor-pointer transition-colors whitespace-nowrap ${
+                  chainConnectConduits
+                    ? 'bg-emerald-950/90 border-emerald-500 text-emerald-300 hover:bg-emerald-900'
+                    : 'bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700'
+                }`}
+                title="Modo Cadena Continua: cada boca tocada continúa como origen del tramo siguiente"
+              >
+                {chainConnectConduits ? '🔗 Cadena' : '⇄ De a pares'}
+              </button>
+            )}
+            {chainConnectConduits && pendingConduitStartId && onBreakConduitChain && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onBreakConduitChain();
+                }}
+                className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-600 hover:bg-slate-700 text-slate-200 text-[11px] font-mono cursor-pointer transition-colors whitespace-nowrap"
+                title="Soltar boca actual para iniciar otra rama sin salir del trazado"
+              >
+                ✂ Nueva rama
+              </button>
+            )}
+            {onSetSequenceVerificationStatus && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSetSequenceVerificationStatus(
+                    sequenceVerificationStatus === 'presumed' ? 'verified' : 'presumed'
+                  );
+                }}
+                className={`px-2 py-0.5 rounded-full border text-[11px] font-mono cursor-pointer transition-colors whitespace-nowrap ${
+                  sequenceVerificationStatus === 'presumed'
+                    ? 'bg-violet-950/90 border-violet-500 text-violet-200 hover:bg-violet-900'
+                    : 'bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700'
+                }`}
+                title="Alternar entre tramo Verificado (real) y Presunto (estimado)"
+              >
+                {sequenceVerificationStatus === 'presumed' ? '⋯ Presunto' : '— Real'}
+              </button>
+            )}
             {onCommitConduitWithTerminalReference && (
               <button
                 type="button"

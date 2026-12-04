@@ -141,6 +141,7 @@ export function App() {
     addConduitWaypoint,
     undoLastConduitWaypoint,
     clearConduitWaypoints,
+    breakConduitChain,
     cancelConduitConnection,
     editingConduitRouteId,
     startEditingConduitRoute,
@@ -722,6 +723,7 @@ export function App() {
             onRemoveConduitWaypoint={removeConduitWaypoint}
             onUndoConduitWaypoint={undoLastConduitWaypoint}
             onClearConduitWaypoints={clearConduitWaypoints}
+            onBreakConduitChain={breakConduitChain}
             onCancelConnectingConduit={cancelConduitConnection}
             onCommitConduitWithTerminalReference={commitConduitWithTerminalReference}
             underlaySheet={activeUnderlay}
@@ -1057,12 +1059,17 @@ export function App() {
           pendingConduitWaypoints={pendingConduitWaypoints}
           onUndoConduitWaypoint={undoLastConduitWaypoint}
           onClearConduitWaypoints={clearConduitWaypoints}
+          onBreakConduitChain={breakConduitChain}
           onCancelConnectingConduit={cancelConduitConnection}
           onCommitConduitWithTerminalReference={() => commitConduitWithTerminalReference()}
           sequenceRoutingMode={sequence.routingMode}
           onChangeSequenceRoutingMode={sequence.setRoutingMode}
           sequenceRoutingPlane={sequence.routingPlane}
           onChangeSequenceRoutingPlane={sequence.setRoutingPlane}
+          chainConnectConduits={sequence.chainConnectConduits}
+          onChangeChainConnectConduits={sequence.setChainConnectConduits}
+          sequenceVerificationStatus={sequence.verificationStatus}
+          onChangeSequenceVerificationStatus={sequence.setVerificationStatus}
           sequencePrefix={sequence.prefix}
           onChangeSequencePrefix={sequence.setPrefix}
           sequenceCircuitId={sequence.circuitId}

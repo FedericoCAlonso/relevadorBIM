@@ -48,6 +48,7 @@ interface BimCanvasProps {
   pendingConduitWaypoints?: Array<{ x: number; y: number }>;
   onUndoConduitWaypoint?: () => void;
   onClearConduitWaypoints?: () => void;
+  onBreakConduitChain?: () => void;
   onCancelConnectingConduit?: () => void;
   onCommitConduitWithTerminalReference?: (targetPos: { x: number; y: number }, targetDescription?: string) => void;
   isDesktop?: boolean;
@@ -137,6 +138,7 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
   pendingConduitWaypoints = [],
   onUndoConduitWaypoint,
   onClearConduitWaypoints,
+  onBreakConduitChain,
   onCancelConnectingConduit,
   onCommitConduitWithTerminalReference,
   isDesktop = true,
@@ -241,6 +243,10 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
   const sequenceRoutingMode = useElectricalSequenceStore((s) => s.sequenceRoutingMode);
   const sequenceRoutingPlane = useElectricalSequenceStore((s) => s.sequenceRoutingPlane);
   const setSequenceRoutingMode = useElectricalSequenceStore((s) => s.setSequenceRoutingMode);
+  const chainConnectConduits = useElectricalSequenceStore((s) => s.chainConnectConduits);
+  const setChainConnectConduits = useElectricalSequenceStore((s) => s.setChainConnectConduits);
+  const sequenceVerificationStatus = useElectricalSequenceStore((s) => s.sequenceVerificationStatus);
+  const setSequenceVerificationStatus = useElectricalSequenceStore((s) => s.setSequenceVerificationStatus);
 
   // Mapas y colecciones filtradas por nivel activo
   const verticesMap = useMemo(() => {
@@ -788,11 +794,16 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
         pendingConduitStartId={pendingConduitStartId}
         pendingConduitWaypoints={pendingConduitWaypoints}
         sequenceRoutingMode={sequenceRoutingMode}
+        chainConnectConduits={chainConnectConduits}
+        sequenceVerificationStatus={sequenceVerificationStatus}
         hoverWorldPos={hoverWorldPos}
         elementsMap={elementsMap}
         onUndoConduitWaypoint={onUndoConduitWaypoint}
         onClearConduitWaypoints={onClearConduitWaypoints}
+        onBreakConduitChain={onBreakConduitChain}
         onSetSequenceRoutingMode={setSequenceRoutingMode}
+        onSetChainConnectConduits={setChainConnectConduits}
+        onSetSequenceVerificationStatus={setSequenceVerificationStatus}
         onCommitConduitWithTerminalReference={onCommitConduitWithTerminalReference}
         onCancelConnectingConduit={onCancelConnectingConduit}
         isCalibratingUnderlay={isCalibratingUnderlay}

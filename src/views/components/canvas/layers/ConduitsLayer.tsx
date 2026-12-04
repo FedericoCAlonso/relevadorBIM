@@ -109,6 +109,7 @@ export const ConduitsLayer: React.FC<ConduitsLayerProps> = React.memo(
               stroke={visual.strokeColor}
               strokeWidth={visual.strokeWidth}
               strokeDasharray={visual.strokeDasharray}
+              strokeOpacity={visual.strokeOpacity}
               strokeLinecap="round"
               strokeLinejoin="round"
             />

@@ -20,11 +20,12 @@ interface ComputoModalProps {
 export const ComputoModal: React.FC<ComputoModalProps> = ({ isOpen, onClose }) => {
   const { project } = useProjectStore();
   const [selectedCircuitId, setSelectedCircuitId] = useState<string>('');
+  const [includePresumed, setIncludePresumed] = useState<boolean>(true);
   const [copied, setCopied] = useState(false);
 
   const computo = useMemo(() => {
-    return generarComputoCotizador(project, selectedCircuitId || undefined);
-  }, [project, selectedCircuitId]);
+    return generarComputoCotizador(project, selectedCircuitId || undefined, { includePresumed });
+  }, [project, selectedCircuitId, includePresumed]);
 
   if (!isOpen) return null;
 
@@ -86,23 +87,42 @@ export const ComputoModal: React.FC<ComputoModalProps> = ({ isOpen, onClose }) =
         </div>
 
         {/* Selector de Filtro por Circuito */}
-        <div className="py-2.5 px-3 my-2 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-2">
-          <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5 shrink-0">
-            <Filter size={13} className="text-blue-500" />
-            <span>Circuito:</span>
-          </label>
-          <select
-            value={selectedCircuitId}
-            onChange={(e) => setSelectedCircuitId(e.target.value)}
-            className="flex-1 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-          >
-            <option value="">Todos los Circuitos (Cómputo Completo)</option>
-            {project.circuits.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.phases === 3 ? '380V' : '220V'} · {c.wireSectionBaseMM2}mm²)
-              </option>
-            ))}
-          </select>
+        <div className="py-2.5 px-3 my-2 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5 shrink-0">
+              <Filter size={13} className="text-blue-500" />
+              <span>Circuito:</span>
+            </label>
+            <select
+              value={selectedCircuitId}
+              onChange={(e) => setSelectedCircuitId(e.target.value)}
+              className="flex-1 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+            >
+              <option value="">Todos los Circuitos (Cómputo Completo)</option>
+              {project.circuits.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.phases === 3 ? '380V' : '220V'} · {c.wireSectionBaseMM2}mm²)
+                </option>
+              ))}
+            </select>
+          </div>
+          {(computo.tramosPresuntosCount ?? 0) > 0 && (
+            <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200 text-[11px]">
+              <span className="text-slate-600">
+                Verificados: <strong>{computo.cañeriasVerificadasMetros ?? 0} m</strong> · Presuntos:{' '}
+                <strong>{computo.cañeriasPresuntasMetros ?? 0} m</strong> ({computo.tramosPresuntosCount})
+              </span>
+              <label className="flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={includePresumed}
+                  onChange={(e) => setIncludePresumed(e.target.checked)}
+                  className="rounded border-slate-300 text-violet-600 focus:ring-violet-500 cursor-pointer"
+                />
+                <span>Incluir presuntos</span>
+              </label>
+            </div>
+          )}
         </div>
 
         {/* Contenido Desglosado */}

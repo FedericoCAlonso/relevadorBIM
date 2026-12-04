@@ -25,7 +25,8 @@ import type {
   ConduitTypeDefinition,
   CableTypeDefinition,
   BoxTypeDefinition,
-  LabelDisplayMode
+  LabelDisplayMode,
+  ConduitVerificationStatus
 } from '../../models/electrical/ElectricalModel';
 import type { OpeningTypeDefinition } from '../../models/architecture/openingPresets';
 import type { UnderlaySheet } from '../../models/underlay/UnderlaySheet';
@@ -70,6 +71,7 @@ export interface SelectByCriteriaParams {
   conduitDiameterMM?: number;
   elementSymbolId?: string;
   status?: 'existente' | 'proyectado' | 'a_reemplazar';
+  verificationStatus?: ConduitVerificationStatus;
   entityType?: 'conduit' | 'electrical_element' | 'all';
 }
 
@@ -265,6 +267,12 @@ export interface ElectricalSlice {
   deleteConduit: (conduitId: string) => void;
   batchUpdateConduits: (conduitIds: string[], updates: Partial<Conduit>) => void;
   batchDeriveConduitConductors: (conduitIds?: string[]) => void;
+  replacePresumedConduits: (params: {
+    levelId: string;
+    circuitId?: string;
+    newConduits: Conduit[];
+  }) => void;
+  clearPresumedConduits: (params: { levelId: string; circuitId?: string }) => void;
 
   addCircuit: (circuit: Circuit) => void;
   updateCircuit: (circuitId: string, updates: Partial<Circuit>) => void;

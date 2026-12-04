@@ -89,7 +89,8 @@ export function createSelectionAndCatalogSlice(
       const matchesElements =
         criteria.entityType !== 'conduit' &&
         !criteria.conduitMaterial &&
-        !criteria.conduitDiameterMM;
+        !criteria.conduitDiameterMM &&
+        !criteria.verificationStatus;
 
       if (matchesConduits) {
         for (const c of project.conduits) {
@@ -103,6 +104,10 @@ export function createSelectionAndCatalogSlice(
           if (criteria.conduitMaterial && c.material !== criteria.conduitMaterial) continue;
           if (criteria.conduitDiameterMM && c.diameterMM !== criteria.conduitDiameterMM) continue;
           if (criteria.status && c.status !== criteria.status) continue;
+          if (criteria.verificationStatus) {
+            const effectiveVerification = c.verificationStatus ?? 'verified';
+            if (effectiveVerification !== criteria.verificationStatus) continue;
+          }
           entities.push({ type: 'conduit', id: c.id });
         }
       }

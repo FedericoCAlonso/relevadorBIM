@@ -1,6 +1,7 @@
 import React, { useState, memo } from 'react';
-import { Network, Server, GitFork, Zap } from 'lucide-react';
+import { Network, Server, GitFork, Zap, Sparkles, Check, Trash2 } from 'lucide-react';
 import { useProjectStore } from '../../../../viewmodels/useProjectStore';
+import { useElectricalViewModel } from '../../../../viewmodels/useElectricalViewModel';
 import type { WallVertex } from '../../../../models/architecture/Wall';
 import type { Panel } from '../../../../models/electrical/ElectricalModel';
 import { getPlantaSymbolCategories, getSymbolsByCategory } from '../../../../models/electrical/symbolsLib';
@@ -45,6 +46,12 @@ export const ElectricalTabPanel: React.FC<ElectricalTabPanelProps> = memo(({
   verticesMap
 }) => {
   const { project, selectedEntity, selectedEntities } = useProjectStore();
+  const {
+    presumedConduitsCountInActiveLevel,
+    generateOrRecalculatePresumedConduits,
+    confirmAllPresumedConduits,
+    clearPresumedConduitsInActiveLevel
+  } = useElectricalViewModel();
   const [activeCategory, setActiveCategory] = useState<string>('iluminacion');
   const [editingPanelId, setEditingPanelId] = useState<string | null>(null);
 
@@ -174,8 +181,54 @@ export const ElectricalTabPanel: React.FC<ElectricalTabPanelProps> = memo(({
             }`}
           >
             <Zap size={16} className={isConnectingConduit ? 'text-white' : 'text-amber-600'} />
-            <span>{isConnectingConduit ? 'Tocá 2 bocas en el plano para unirlas' : 'Trazar Cañería entre Bocas'}</span>
+            <span>{isConnectingConduit ? 'Tocá bocas en cadena para unirlas' : 'Trazar Cañería entre Bocas'}</span>
           </button>
+
+          {/* Canalizaciones Presuntas (Estimación rápida / Recálculo sin tocar tramos reales) */}
+          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+                <Sparkles size={13} className="text-violet-600" />
+                <span>Tendido Presunto (Estimado)</span>
+              </span>
+              {presumedConduitsCountInActiveLevel > 0 && (
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">
+                  {presumedConduitsCountInActiveLevel} tramos
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => generateOrRecalculatePresumedConduits()}
+                className="flex-1 py-1.5 px-2 bg-white hover:bg-violet-50 border border-violet-300 text-violet-900 rounded-lg text-[11px] font-bold transition-colors cursor-pointer"
+                title="Genera o recalcula tramos presuntos desde el tablero respetando los tramos ya verificados"
+              >
+                {presumedConduitsCountInActiveLevel > 0 ? 'Recalcular Presuntas' : 'Estimar Tendido'}
+              </button>
+              {presumedConduitsCountInActiveLevel > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => confirmAllPresumedConduits()}
+                    className="py-1.5 px-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                    title="Confirmar todos los tramos presuntos del nivel como reales"
+                  >
+                    <Check size={12} />
+                    <span>Confirmar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => clearPresumedConduitsInActiveLevel()}
+                    className="p-1.5 bg-white hover:bg-red-50 border border-slate-200 text-slate-500 hover:text-red-600 rounded-lg transition-colors cursor-pointer"
+                    title="Descartar únicamente los tramos presuntos de este nivel"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
 
           {/* Categorías de Símbolos */}
           <div className="flex gap-1 overflow-x-auto pb-1 border-b border-slate-200 scrollbar-none">

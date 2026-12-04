@@ -192,6 +192,8 @@ export interface ConduitVisualSpec {
   labelColor: string;
   strokeWidth: number;
   strokeDasharray: string;
+  strokeOpacity: number;
+  isPresumed: boolean;
   planeGlyph: string;
   labelText: string;
 }
@@ -205,7 +207,10 @@ const PLANE_GLYPHS: Record<ConduitRoutingPlane, string> = {
 
 /** Estilo de trazo, glifo de vía de tendido y rótulo de una canalización en planta. */
 export function resolveConduitVisualSpec(
-  conduit: Pick<Conduit, 'material' | 'diameterMM' | 'label' | 'routingPlane' | 'circuitId' | 'circuitIds'>,
+  conduit: Pick<
+    Conduit,
+    'material' | 'diameterMM' | 'label' | 'routingPlane' | 'circuitId' | 'circuitIds' | 'verificationStatus'
+  >,
   circuits: Circuit[],
   isSelected: boolean
 ): ConduitVisualSpec {
@@ -215,6 +220,7 @@ export function resolveConduitVisualSpec(
   const labelColor = isSelected ? S.conduitSelectedLabelFill : strokeColor;
   const isTray = conduit.material.includes('bandeja');
   const isCorrugated = conduit.material.includes('corrugado');
+  const isPresumed = conduit.verificationStatus === 'presumed';
 
   const strokeWidth = isSelected
     ? S.conduitWidthSelected
@@ -222,19 +228,31 @@ export function resolveConduitVisualSpec(
     ? S.conduitWidthTray
     : S.conduitWidthDefault;
   const routingPlane = conduit.routingPlane || 'wall';
-  const strokeDasharray =
-    routingPlane === 'underground'
-      ? S.conduitDashUnderground
-      : isCorrugated
-      ? S.conduitDashCorrugated
-      : isTray
-      ? S.conduitDashTray
-      : 'none';
+  const strokeDasharray = isPresumed
+    ? S.conduitDashPresumed
+    : routingPlane === 'underground'
+    ? S.conduitDashUnderground
+    : isCorrugated
+    ? S.conduitDashCorrugated
+    : isTray
+    ? S.conduitDashTray
+    : 'none';
+  const strokeOpacity = isPresumed && !isSelected ? S.conduitPresumedOpacity : 1;
 
   const planeGlyph = PLANE_GLYPHS[routingPlane];
-  const labelText = circ
+  const baseLabelText = circ
     ? `${circ.name.split(' ')[0]} · Ø${conduit.diameterMM}mm`
     : conduit.label || `Ø${conduit.diameterMM}mm`;
+  const labelText = isPresumed ? `${baseLabelText} (Pres.)` : baseLabelText;
 
-  return { strokeColor, labelColor, strokeWidth, strokeDasharray, planeGlyph, labelText };
+  return {
+    strokeColor,
+    labelColor,
+    strokeWidth,
+    strokeDasharray,
+    strokeOpacity,
+    isPresumed,
+    planeGlyph,
+    labelText
+  };
 }

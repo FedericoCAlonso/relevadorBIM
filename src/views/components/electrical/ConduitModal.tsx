@@ -51,6 +51,7 @@ export const ConduitModal: React.FC<ConduitModalProps> = ({ conduit, isOpen, onC
     selectedBranch,
     propagateConduitPropertiesToBranch,
     setConduitProperties,
+    setConduitVerificationStatus,
     applyConduitPreset,
     addConductorToConduit,
     updateConduitConductor,
@@ -214,6 +215,37 @@ export const ConduitModal: React.FC<ConduitModalProps> = ({ conduit, isOpen, onC
               </div>
             </div>
           )}
+
+          {/* 1B. Certeza de Relevamiento (Real vs. Presunto) */}
+          <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-700 text-xs">Certeza del Recorrido</span>
+              <span className="text-[11px] font-mono text-slate-500">
+                {conduit.verificationStatus === 'presumed' ? 'Presunto (⋯)' : 'Verificado (—)'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {catalogs.conduitVerificationOptions.map((opt) => {
+                const isActive = (conduit.verificationStatus ?? 'verified') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setConduitVerificationStatus(conduit.id, opt.id)}
+                    className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      isActive
+                        ? opt.id === 'presumed'
+                          ? 'bg-violet-600 text-white border-violet-700 shadow-xs'
+                          : 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* 2. Calibre / Diámetro Comercial según Material */}
           <div>
