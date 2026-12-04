@@ -8,7 +8,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { confirmAction } from '../../../../viewmodels/useDialogStore';
 import {
   Building2,
@@ -24,7 +24,8 @@ import {
   Eye,
   Trash2,
   LayoutGrid,
-  Crosshair
+  Crosshair,
+  ChevronRight
 } from 'lucide-react';
 import { ARCHITECTURAL_SPACE_CONFIG } from '../../../../config';
 import type { Space } from '../../../../models/architecture/Space';
@@ -95,6 +96,14 @@ export const SpacesTabPanel: React.FC<SpacesTabPanelProps> = React.memo(
     onAddExteriorZone,
     onOpenSchematicBuilder
   }) => {
+    const selectedCardRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+      if (selectedSpaceId && selectedCardRef.current) {
+        selectedCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }, [selectedSpaceId]);
+
     const limitSurfaceBreakdown = calculateProjectLimitSurface(
       activeLevelSpaces as Space[],
       verticesMap,
@@ -195,17 +204,41 @@ export const SpacesTabPanel: React.FC<SpacesTabPanelProps> = React.memo(
             const isOpenAir = isSpaceOpenAir(space);
             const isSemi = isSpaceSemiCovered(space);
             const coverOption = getSpaceCoverOption(space.coverType);
+
+            if (!isSelected) {
+              return (
+                <button
+                  key={space.id}
+                  type="button"
+                  onClick={() => onSelectSpace?.(space.id)}
+                  className="w-full text-left rounded-2xl px-3 py-2.5 bg-slate-50 hover:bg-blue-50/60 border border-slate-200 hover:border-blue-300 transition-all cursor-pointer flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0 flex items-center gap-2">
+                    <span className="text-[10px] px-1.5 py-0.5 bg-slate-200/80 text-slate-700 rounded-md font-bold shrink-0">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <span className="font-bold text-xs text-slate-800 block truncate">
+                        {space.name}
+                      </span>
+                      <span className="text-[10px] text-slate-500 font-mono block truncate">
+                        {metrics.areaM2.toFixed(2)} m² · {coverOption.shortLabel}
+                      </span>
+                    </div>
+                  </div>
+                  <ChevronRight size={14} className="text-slate-400 shrink-0" />
+                </button>
+              );
+            }
+
             const spaceWallRefs = calculateSpaceWallReferences(space, verticesMap, wallsMap);
 
             return (
               <div
                 key={space.id}
+                ref={selectedCardRef}
                 onClick={() => onSelectSpace?.(space.id)}
-                className={`rounded-2xl p-3 space-y-2.5 transition-all cursor-default ${
-                  isSelected
-                    ? 'bg-blue-50/80 border-2 border-blue-500 shadow-sm'
-                    : 'bg-slate-50 border border-slate-200 hover:border-slate-300'
-                }`}
+                className="rounded-2xl p-3 space-y-2.5 transition-all cursor-default bg-blue-50/80 border-2 border-blue-500 shadow-sm"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
@@ -268,6 +301,7 @@ export const SpacesTabPanel: React.FC<SpacesTabPanelProps> = React.memo(
                     NOMBRE DEL AMBIENTE
                   </label>
                   <input
+                    key={`space-name-${space.id}`}
                     type="text"
                     value={space.name}
                     onChange={(e) => onUpdateSpace(space.id, { name: e.target.value })}

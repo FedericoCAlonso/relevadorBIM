@@ -1120,6 +1120,7 @@ export function App() {
       <Suspense fallback={null}>
         {editingSpaceId && (
           <SpaceEditModal
+            key={editingSpaceId}
             spaceId={editingSpaceId}
             onClose={() => {
               setEditingSpaceId(null);
