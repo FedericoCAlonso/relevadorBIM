@@ -129,14 +129,21 @@ export function calculateWallSlideSnap(
   point: Vector2D,
   walls: Wall[],
   vertices: Map<string, WallVertex>,
-  excludeWallId?: string,
+  excludeWallIdOrSet?: string | ReadonlySet<string>,
   toleranceM: number = CAD_SNAP_CONFIG.WALL_SLIDE_TOLERANCE_M
 ): { snappedPoint: Vector2D; wall: Wall; guide: GuideLine } | null {
   let bestResult: { snappedPoint: Vector2D; wall: Wall; guide: GuideLine } | null = null;
   let minPerpDist = toleranceM;
 
   for (const wall of walls) {
-    if (excludeWallId && wall.id === excludeWallId) continue;
+    if (
+      excludeWallIdOrSet &&
+      (typeof excludeWallIdOrSet === 'string'
+        ? wall.id === excludeWallIdOrSet
+        : excludeWallIdOrSet.has(wall.id))
+    ) {
+      continue;
+    }
     const vStart = vertices.get(wall.startVertexId);
     const vEnd = vertices.get(wall.endVertexId);
     if (!vStart || !vEnd) continue;
@@ -249,7 +256,7 @@ export function calculateSmartGuides(
 export function findWallDragSnap(params: {
   point: Vector2D;
   fixedPoint: Vector2D;
-  draggedWallId: string;
+  draggedWallId?: string;
   draggedVertexId: string;
   allWalls: Wall[];
   allVertices: WallVertex[];
@@ -306,11 +313,19 @@ export function findWallDragSnap(params: {
   }
 
   // 2. PRIORIDAD 2: Deslizamiento sobre Muro Receptor (Empalme en "T")
+  // Excluir el muro arrastrado y cualquier muro que ya incida en el vértice compartido
+  const excludedWallIds = new Set<string>();
+  if (draggedWallId) excludedWallIds.add(draggedWallId);
+  for (const w of allWalls) {
+    if (w.startVertexId === draggedVertexId || w.endVertexId === draggedVertexId) {
+      excludedWallIds.add(w.id);
+    }
+  }
   const wallSlide = calculateWallSlideSnap(
     point,
     allWalls,
     verticesMap,
-    draggedWallId,
+    excludedWallIds,
     wallSlideToleranceM
   );
 

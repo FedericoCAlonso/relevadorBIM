@@ -27,7 +27,7 @@ import { SpacesLayer } from './layers/SpacesLayer';
 import { VerticalPortalsLayer, type VisibleVerticalPortalItem } from './layers/VerticalPortalsLayer';
 import { isPortalVisibleOnLevel } from '../../../models/architecture/VerticalPortal';
 import { OpeningsLayer } from './layers/OpeningsLayer';
-import { VerticesLayer } from './layers/VerticesLayer';
+import { VerticesLayer, type VertexDragActions } from './layers/VerticesLayer';
 import { PreviewRayLayer } from './layers/PreviewRayLayer';
 import { ConduitsLayer } from './layers/ConduitsLayer';
 import { ElectricalElementsLayer } from './layers/ElectricalElementsLayer';
@@ -220,7 +220,8 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
     toggleSelectEntity,
     activeAnchorVertexId,
     setActiveAnchorVertexId,
-    selectedWallAnchorMode,
+    toggleVertexPin,
+    detachWallEndpoint,
     showDimensions,
     toggleDimensions,
     deleteDimensionLine,
@@ -360,13 +361,14 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
     onCommitConduitWithTerminalReference
   });
 
-  // Hook de ViewModel para Arrastre Interactivo de Extremos de Muros (CAD Smart Grips)
+  // Hook de ViewModel para Arrastre Interactivo de Extremos de Muros y Nodos (CAD Smart Grips)
   const {
     activeDrag,
     activeSnapResult,
     isOrthoMode,
     toggleOrthoMode,
     handleGripPointerDown,
+    handleVertexPointerDown,
     handleGripPointerMove,
     handleGripPointerUp
   } = useWallGripDrag({
@@ -386,9 +388,19 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [toggleOrthoMode]);
 
-  const gripHandlersRef = useRef({ handleGripPointerDown, handleGripPointerMove, handleGripPointerUp });
+  const gripHandlersRef = useRef({
+    handleGripPointerDown,
+    handleVertexPointerDown,
+    handleGripPointerMove,
+    handleGripPointerUp
+  });
   useEffect(() => {
-    gripHandlersRef.current = { handleGripPointerDown, handleGripPointerMove, handleGripPointerUp };
+    gripHandlersRef.current = {
+      handleGripPointerDown,
+      handleVertexPointerDown,
+      handleGripPointerMove,
+      handleGripPointerUp
+    };
   });
   const wallGripActions = useMemo<WallGripActions>(() => {
     const finishDrag = (e: React.PointerEvent) => {
@@ -405,6 +417,50 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
       onGripRelease: finishDrag
     };
   }, [isDraggingObjectRef, lastDragEndTimeRef]);
+
+  const vertexDragActions = useMemo<VertexDragActions>(() => {
+    const finishDrag = (e: React.PointerEvent) => {
+      gripHandlersRef.current.handleGripPointerUp(e);
+      lastDragEndTimeRef.current = Date.now();
+      isDraggingObjectRef.current = false;
+    };
+    return {
+      onVertexDown: (e, vertexId) => {
+        isDraggingObjectRef.current = true;
+        gripHandlersRef.current.handleVertexPointerDown(e, vertexId);
+      },
+      onVertexMove: (e) => gripHandlersRef.current.handleGripPointerMove(e),
+      onVertexRelease: finishDrag
+    };
+  }, [isDraggingObjectRef, lastDragEndTimeRef]);
+
+  const { activeLevelVertices, sharedVertexIds } = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const w of activeLevelWalls) {
+      counts.set(w.startVertexId, (counts.get(w.startVertexId) ?? 0) + 1);
+      counts.set(w.endVertexId, (counts.get(w.endVertexId) ?? 0) + 1);
+    }
+    const shared = new Set<string>();
+    for (const [vid, c] of counts.entries()) {
+      if (c >= 2) shared.add(vid);
+    }
+    const levelVerts = project.vertices.filter(
+      (v) => counts.has(v.id) || v.id === activeAnchorVertexId
+    );
+    return { activeLevelVertices: levelVerts, sharedVertexIds: shared };
+  }, [activeLevelWalls, project.vertices, activeAnchorVertexId]);
+
+  const selectedWallVertexIds = useMemo(() => {
+    const set = new Set<string>();
+    if (selectedEntity?.type === 'wall') {
+      const w = activeLevelWalls.find((item) => item.id === selectedEntity.id);
+      if (w) {
+        set.add(w.startVertexId);
+        set.add(w.endVertexId);
+      }
+    }
+    return set;
+  }, [selectedEntity, activeLevelWalls]);
 
   const isInteractionBlocked = Boolean(
     selectedSymbolId || isConnectingConduit || isCalibratingUnderlay || isAddingDimension
@@ -625,7 +681,6 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
             zoom={zoom}
             selectedWallId={selectedEntity?.type === 'wall' ? selectedEntity.id : null}
             selectedWallIds={selectedEntityMap.get('wall')}
-            selectedWallAnchorMode={selectedWallAnchorMode}
             showDimensions={showDimensions}
             isArchitectureLocked={isArchitectureLocked}
             activeDrag={activeDrag}
@@ -683,13 +738,21 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
             onRemoveConduitWaypoint={onRemoveConduitWaypoint}
           />
           <VerticesLayer
-            vertices={project.vertices}
+            vertices={activeLevelVertices}
             zoom={zoom}
             activeAnchorVertexId={activeAnchorVertexId}
+            selectedWallId={selectedEntity?.type === 'wall' ? selectedEntity.id : null}
+            selectedWallVertexIds={selectedWallVertexIds}
+            sharedVertexIds={sharedVertexIds}
+            isArchitectureLocked={isArchitectureLocked}
+            isDraggingVertex={activeDrag !== null}
+            vertexActions={vertexDragActions}
             wasDraggingRecentlyRef={wasDraggingRecentlyRef}
             isInteractionInterceptedRef={isInteractionInterceptedRef}
             triggerPlacementRef={triggerPlacementRef}
             onSelectAnchor={setActiveAnchorVertexId}
+            onToggleVertexPin={toggleVertexPin}
+            onDetachWallEndpoint={detachWallEndpoint}
           />
           <ElectricalElementsLayer
             elements={activeLevelElements}

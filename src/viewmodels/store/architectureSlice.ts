@@ -599,6 +599,9 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
     },
 
     updateVertexPosition: (vertexId, newPos, options) => {
+      const currentVertex = get().project.vertices.find((v) => v.id === vertexId);
+      if (!currentVertex || currentVertex.isPinned) return;
+
       set((state) => ({
         project: {
           ...state.project,
@@ -610,6 +613,18 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
           meta: { ...state.project.meta, updatedAt: Date.now() }
         },
         ...(options?.skipHistory ? { _skipHistory: true } : {})
+      }));
+    },
+
+    toggleVertexPin: (vertexId) => {
+      set((state) => ({
+        project: {
+          ...state.project,
+          vertices: state.project.vertices.map((v) =>
+            v.id === vertexId ? { ...v, isPinned: !v.isPinned } : v
+          ),
+          meta: { ...state.project.meta, updatedAt: Date.now() }
+        }
       }));
     },
 
@@ -658,6 +673,83 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
       return newVertexId;
     },
 
+    detachWallEndpoint: (wallId, vertexId) => {
+      const { project } = get();
+      const wall = project.walls.find((w) => w.id === wallId);
+      if (!wall) return vertexId;
+
+      const isStart = wall.startVertexId === vertexId;
+      const isEnd = wall.endVertexId === vertexId;
+      if (!isStart && !isEnd) return vertexId;
+
+      const sharingWalls = project.walls.filter(
+        (w) => w.startVertexId === vertexId || w.endVertexId === vertexId
+      );
+      if (sharingWalls.length <= 1) return vertexId;
+
+      const oldVertex = project.vertices.find((v) => v.id === vertexId);
+      const otherVertexId = isStart ? wall.endVertexId : wall.startVertexId;
+      const otherVertex = project.vertices.find((v) => v.id === otherVertexId);
+      if (!oldVertex || !otherVertex) return vertexId;
+
+      const dx = otherVertex.x - oldVertex.x;
+      const dy = otherVertex.y - oldVertex.y;
+      const wallLen = Math.hypot(dx, dy);
+      // Separar visual y topológicamente por encima de la tolerancia de snap de esquina (sin encoger por debajo de 20 cm)
+      const desiredPullM = CAD_SNAP_CONFIG.VERTEX_TOLERANCE_M + 0.05;
+      const pullM = wallLen > 0.35 ? Math.min(desiredPullM, wallLen - 0.2) : 0;
+      const ux = wallLen > 1e-4 ? dx / wallLen : 0;
+      const uy = wallLen > 1e-4 ? dy / wallLen : 0;
+
+      const newVertexId = `vert_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const newVertex: WallVertex = {
+        id: newVertexId,
+        x: Number((oldVertex.x + ux * pullM).toFixed(3)),
+        y: Number((oldVertex.y + uy * pullM).toFixed(3))
+      };
+
+      const newLength = Math.max(0.2, wallLen - pullM);
+      const draggedEnd: 'start' | 'end' = isStart ? 'start' : 'end';
+
+      const updatedWalls = project.walls.map((w) =>
+        w.id === wallId
+          ? {
+              ...w,
+              startVertexId: isStart ? newVertexId : w.startVertexId,
+              endVertexId: isEnd ? newVertexId : w.endVertexId
+            }
+          : w
+      );
+
+      const updatedOpenings =
+        pullM > 0
+          ? project.openings.map((op) => {
+              if (op.wallId !== wallId) return op;
+              const adjustedDistance = adjustOpeningOnWallResize({
+                opening: op,
+                draggedEnd,
+                oldLength: wallLen,
+                newLength
+              });
+              return { ...op, distanceAlongWall: adjustedDistance };
+            })
+          : project.openings;
+
+      set({
+        project: {
+          ...project,
+          vertices: [...project.vertices, newVertex],
+          walls: updatedWalls,
+          openings: updatedOpenings,
+          meta: { ...project.meta, updatedAt: Date.now() }
+        },
+        activeAnchorVertexId: newVertexId
+      });
+
+      get().autoDetectSpaces();
+      return newVertexId;
+    },
+
     commitWallVertexDrag: ({
       wallId,
       draggedVertexId,
@@ -667,23 +759,80 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
       oldLength,
       initialProjectSnapshot
     }) => {
-      const { project } = get();
-      const wall = project.walls.find((w) => w.id === wallId);
-      if (!wall) return;
+      const { project, activeAnchorVertexId } = get();
+      const targetVertex = project.vertices.find((v) => v.id === draggedVertexId);
+      if (!targetVertex) return;
+      if (targetVertex.isPinned) {
+        if (initialProjectSnapshot) {
+          set({ project: initialProjectSnapshot, _skipHistory: true });
+        }
+        return;
+      }
+
+      // Capturar longitudes previas de TODOS los muros conectados al vértice arrastrado
+      const baselineProject = initialProjectSnapshot ?? project;
+      const baselineVerticesMap = new Map(baselineProject.vertices.map((v) => [v.id, v]));
+      const affectedWallsInfo = new Map<
+        string,
+        { end: 'start' | 'end'; oldLen: number }
+      >();
+
+      for (const w of project.walls) {
+        if (w.startVertexId !== draggedVertexId && w.endVertexId !== draggedVertexId) continue;
+        const end: 'start' | 'end' = w.startVertexId === draggedVertexId ? 'start' : 'end';
+        let baseLen = 0;
+        if (wallId && w.id === wallId && typeof oldLength === 'number') {
+          baseLen = oldLength;
+        } else {
+          const baseWall = baselineProject.walls.find((bw) => bw.id === w.id) ?? w;
+          const bStart = baselineVerticesMap.get(baseWall.startVertexId);
+          const bEnd = baselineVerticesMap.get(baseWall.endVertexId);
+          if (bStart && bEnd) {
+            baseLen = Math.hypot(bEnd.x - bStart.x, bEnd.y - bStart.y);
+          }
+        }
+        affectedWallsInfo.set(w.id, {
+          end: wallId && w.id === wallId && draggedEnd ? draggedEnd : end,
+          oldLen: baseLen
+        });
+      }
 
       let updatedVertices = [...project.vertices];
       let updatedWalls = [...project.walls];
+      let nextAnchorVertexId = activeAnchorVertexId;
+      const droppedWallIds = new Set<string>();
 
       if (mergeWithVertexId && mergeWithVertexId !== draggedVertexId) {
-        updatedWalls = updatedWalls.map((w) => {
-          if (w.id === wallId) {
+        updatedWalls = updatedWalls
+          .map((w) => {
+            if (w.startVertexId !== draggedVertexId && w.endVertexId !== draggedVertexId) return w;
             return {
               ...w,
-              startVertexId: draggedEnd === 'start' ? mergeWithVertexId : w.startVertexId,
-              endVertexId: draggedEnd === 'end' ? mergeWithVertexId : w.endVertexId
+              startVertexId: w.startVertexId === draggedVertexId ? mergeWithVertexId : w.startVertexId,
+              endVertexId: w.endVertexId === draggedVertexId ? mergeWithVertexId : w.endVertexId
             };
+          })
+          .filter((w) => {
+            if (w.startVertexId === w.endVertexId) {
+              droppedWallIds.add(w.id);
+              return false;
+            }
+            return true;
+          });
+
+        // Deduplicar muros que quedaron sobre exactamente el mismo par de vértices en el mismo nivel
+        const seenEdges = new Set<string>();
+        updatedWalls = updatedWalls.filter((w) => {
+          const k =
+            w.startVertexId < w.endVertexId
+              ? `${w.levelId}:${w.startVertexId}--${w.endVertexId}`
+              : `${w.levelId}:${w.endVertexId}--${w.startVertexId}`;
+          if (seenEdges.has(k)) {
+            droppedWallIds.add(w.id);
+            return false;
           }
-          return w;
+          seenEdges.add(k);
+          return true;
         });
 
         const isOldVertexUsed = updatedWalls.some(
@@ -691,6 +840,9 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
         );
         if (!isOldVertexUsed) {
           updatedVertices = updatedVertices.filter((v) => v.id !== draggedVertexId);
+        }
+        if (nextAnchorVertexId === draggedVertexId) {
+          nextAnchorVertexId = mergeWithVertexId;
         }
       } else {
         updatedVertices = updatedVertices.map((v) =>
@@ -701,26 +853,25 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
       }
 
       const verticesMap = new Map(updatedVertices.map((v) => [v.id, v]));
-      const updatedWall = updatedWalls.find((w) => w.id === wallId);
-      let newLength = oldLength;
-      if (updatedWall) {
-        const vStart = verticesMap.get(updatedWall.startVertexId);
-        const vEnd = verticesMap.get(updatedWall.endVertexId);
-        if (vStart && vEnd) {
-          newLength = Math.hypot(vEnd.x - vStart.x, vEnd.y - vStart.y);
-        }
-      }
-
-      const updatedOpenings = project.openings.map((op) => {
-        if (op.wallId !== wallId) return op;
-        const adjustedDistance = adjustOpeningOnWallResize({
-          opening: op,
-          draggedEnd,
-          oldLength,
-          newLength
+      const updatedOpenings = project.openings
+        .filter((op) => !droppedWallIds.has(op.wallId))
+        .map((op) => {
+          const info = affectedWallsInfo.get(op.wallId);
+          if (!info) return op;
+          const uw = updatedWalls.find((w) => w.id === op.wallId);
+          if (!uw) return op;
+          const vStart = verticesMap.get(uw.startVertexId);
+          const vEnd = verticesMap.get(uw.endVertexId);
+          if (!vStart || !vEnd) return op;
+          const newLength = Math.hypot(vEnd.x - vStart.x, vEnd.y - vStart.y);
+          const adjustedDistance = adjustOpeningOnWallResize({
+            opening: op,
+            draggedEnd: info.end,
+            oldLength: info.oldLen,
+            newLength
+          });
+          return { ...op, distanceAlongWall: adjustedDistance };
         });
-        return { ...op, distanceAlongWall: adjustedDistance };
-      });
 
       if (initialProjectSnapshot) {
         // Restaurar estado base pre-drag sin historial para que el commit siguiente
@@ -738,7 +889,8 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
           walls: updatedWalls,
           openings: updatedOpenings,
           meta: { ...project.meta, updatedAt: Date.now() }
-        }
+        },
+        activeAnchorVertexId: nextAnchorVertexId
       });
 
       get().autoDetectSpaces();

@@ -194,18 +194,20 @@ export interface ArchitectureSlice {
     newPos: Vector2D,
     options?: { skipHistory?: boolean }
   ) => void;
+  toggleVertexPin: (vertexId: string) => void;
   splitSharedVertexForWall: (
     wallId: string,
     vertexId: string,
     options?: { skipHistory?: boolean }
   ) => string;
+  detachWallEndpoint: (wallId: string, vertexId: string) => string;
   commitWallVertexDrag: (params: {
-    wallId: string;
+    wallId?: string | null;
     draggedVertexId: string;
     newPos: Vector2D;
     mergeWithVertexId?: string;
-    draggedEnd: 'start' | 'end';
-    oldLength: number;
+    draggedEnd?: 'start' | 'end';
+    oldLength?: number;
     initialProjectSnapshot?: BuildingProject;
   }) => void;
   rotateWall: (wallId: string, deltaAngleDeg: number) => void;

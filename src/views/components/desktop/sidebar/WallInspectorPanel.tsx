@@ -18,7 +18,10 @@ import {
   ArrowLeftRight,
   MapPin,
   DoorOpen,
-  Crosshair
+  Crosshair,
+  Lock,
+  Unlock,
+  Scissors
 } from 'lucide-react';
 import {
   ARCHITECTURAL_WALL_CONFIG,
@@ -36,6 +39,7 @@ import { useRelativeReferenceStore } from '../../../../viewmodels/useRelativeRef
 
 export interface WallInspectorPanelProps {
   selectedWall: Wall | null | undefined;
+  allWalls?: ReadonlyArray<Wall>;
   verticesMap: Map<string, WallVertex>;
   allOpenings: ReadonlyArray<Opening>;
   selectedWallAnchorMode?: 'start' | 'end' | 'center';
@@ -50,6 +54,8 @@ export interface WallInspectorPanelProps {
   onDeleteWall: (wallId: string) => void;
   onSetWallAnchorMode: (mode: 'start' | 'end' | 'center') => void;
   onSetActiveAnchorVertexId: (vertexId: string | null) => void;
+  onToggleVertexPin?: (vertexId: string) => void;
+  onDetachWallEndpoint?: (wallId: string, vertexId: string) => void;
   onAddOpeningReferenced: (params: {
     hostWallId: string;
     referenceVertexId: string;
@@ -71,6 +77,7 @@ export interface WallInspectorPanelProps {
 export const WallInspectorPanel: React.FC<WallInspectorPanelProps> = React.memo(
   ({
     selectedWall,
+    allWalls = [],
     verticesMap,
     allOpenings,
     selectedWallAnchorMode = 'start',
@@ -81,6 +88,8 @@ export const WallInspectorPanel: React.FC<WallInspectorPanelProps> = React.memo(
     onDeleteWall,
     onSetWallAnchorMode,
     onSetActiveAnchorVertexId,
+    onToggleVertexPin,
+    onDetachWallEndpoint,
     onAddOpeningReferenced,
     onDeleteOpening,
     onAddBranchWallFromOffset
@@ -158,7 +167,7 @@ export const WallInspectorPanel: React.FC<WallInspectorPanelProps> = React.memo(
           <div className="flex items-center justify-between mb-1.5">
             <label className="text-[10px] font-bold text-slate-600">LONGITUD DEL MURO</label>
             <span className="text-[10px] text-slate-400 font-mono">
-              Fijo: {selectedWallAnchorMode === 'end' ? 'Extremo B' : selectedWallAnchorMode === 'center' ? 'Centro' : 'Extremo A'}
+              Anclar al estirar: {selectedWallAnchorMode === 'end' ? 'B' : selectedWallAnchorMode === 'center' ? 'Centro' : 'A'}
             </span>
           </div>
           <div className="relative">
@@ -178,7 +187,7 @@ export const WallInspectorPanel: React.FC<WallInspectorPanelProps> = React.memo(
             </span>
           </div>
 
-          {/* Selector táctil de punto de anclaje */}
+          {/* Selector de dirección al cambiar el largo numérico (no bloquea el arrastre del nodo) */}
           <div className="grid grid-cols-3 gap-1 pt-1.5">
             <button
               type="button"
@@ -188,9 +197,9 @@ export const WallInspectorPanel: React.FC<WallInspectorPanelProps> = React.memo(
                   ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
                   : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
-              title="Fijar Extremo A (vStart) y estirar Extremo B"
+              title="Al cambiar el largo, mantener quieto A y estirar B"
             >
-              🔒 Extremo A
+              Anclar A
             </button>
             <button
               type="button"
@@ -212,11 +221,88 @@ export const WallInspectorPanel: React.FC<WallInspectorPanelProps> = React.memo(
                   ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
                   : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
-              title="Fijar Extremo B (vEnd) y estirar Extremo A"
+              title="Al cambiar el largo, mantener quieto B y estirar A"
             >
-              🔒 Extremo B
+              Anclar B
             </button>
           </div>
+
+          {/* Nodos del muro: fijar con candado opcional o despegar extremos compartidos */}
+          {(onToggleVertexPin || onDetachWallEndpoint) && (() => {
+            const vA = verticesMap.get(selectedWall.startVertexId);
+            const vB = verticesMap.get(selectedWall.endVertexId);
+            const isAShared =
+              allWalls.filter(
+                (w) =>
+                  w.startVertexId === selectedWall.startVertexId ||
+                  w.endVertexId === selectedWall.startVertexId
+              ).length > 1;
+            const isBShared =
+              allWalls.filter(
+                (w) =>
+                  w.startVertexId === selectedWall.endVertexId ||
+                  w.endVertexId === selectedWall.endVertexId
+              ).length > 1;
+            return (
+              <div className="pt-2 space-y-1">
+                <span className="text-[10px] font-bold text-slate-500 block">
+                  NODOS A / B (arrastre unido · Alt+arrastrar despega)
+                </span>
+                <div className="grid grid-cols-2 gap-1">
+                  {onToggleVertexPin && vA && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleVertexPin(vA.id)}
+                      className={`py-1 px-1.5 rounded-lg text-[10px] font-bold border flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                        vA.isPinned
+                          ? 'bg-amber-100 text-amber-900 border-amber-400'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {vA.isPinned ? <Lock size={11} /> : <Unlock size={11} />}
+                      <span>{vA.isPinned ? 'Nodo A fijado' : 'Fijar A'}</span>
+                    </button>
+                  )}
+                  {onToggleVertexPin && vB && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleVertexPin(vB.id)}
+                      className={`py-1 px-1.5 rounded-lg text-[10px] font-bold border flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                        vB.isPinned
+                          ? 'bg-amber-100 text-amber-900 border-amber-400'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {vB.isPinned ? <Lock size={11} /> : <Unlock size={11} />}
+                      <span>{vB.isPinned ? 'Nodo B fijado' : 'Fijar B'}</span>
+                    </button>
+                  )}
+                  {onDetachWallEndpoint && isAShared && (
+                    <button
+                      type="button"
+                      onClick={() => onDetachWallEndpoint(selectedWall.id, selectedWall.startVertexId)}
+                      className="py-1 px-1.5 rounded-lg text-[10px] font-bold border bg-orange-50 hover:bg-orange-100 text-orange-900 border-orange-300 flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                      title="Despegar extremo A del nodo compartido para mover esta pared libremente"
+                    >
+                      <Scissors size={11} />
+                      <span>Despegar A</span>
+                    </button>
+                  )}
+                  {onDetachWallEndpoint && isBShared && (
+                    <button
+                      type="button"
+                      onClick={() => onDetachWallEndpoint(selectedWall.id, selectedWall.endVertexId)}
+                      className="py-1 px-1.5 rounded-lg text-[10px] font-bold border bg-orange-50 hover:bg-orange-100 text-orange-900 border-orange-300 flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                      title="Despegar extremo B del nodo compartido para mover esta pared libremente"
+                    >
+                      <Scissors size={11} />
+                      <span>Despegar B</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           <button
             type="button"

@@ -99,6 +99,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
     canUndo,
     canRedo,
     setActiveAnchorVertexId,
+    toggleVertexPin,
+    detachWallEndpoint,
     updateOpening,
     deleteOpening,
     updateSpace,
@@ -332,6 +334,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             ) : selectedWall ? (
               <WallInspectorPanel
                 selectedWall={selectedWall}
+                allWalls={project.walls}
                 verticesMap={verticesMap}
                 allOpenings={project.openings}
                 selectedWallAnchorMode={selectedWallAnchorMode}
@@ -342,6 +345,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                 onDeleteWall={deleteWall}
                 onSetWallAnchorMode={setSelectedWallAnchorMode}
                 onSetActiveAnchorVertexId={setActiveAnchorVertexId}
+                onToggleVertexPin={toggleVertexPin}
+                onDetachWallEndpoint={detachWallEndpoint}
                 onAddOpeningReferenced={addOpeningReferenced}
                 onDeleteOpening={deleteOpening}
                 onAddBranchWallFromOffset={addBranchWallFromOffset}

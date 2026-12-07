@@ -16,9 +16,10 @@ import type { Vector2D } from '../models/architecture/Wall';
 import { CAD_WALL_STYLES } from '../config/appCadConfig';
 
 export interface ActiveWallDragState {
-  wallId: string;
+  wallId: string | null;
   draggedVertexId: string;
-  draggedEnd: 'start' | 'end';
+  draggedEnd?: 'start' | 'end';
+  detachOnDrag: boolean;
   fixedVertexPos: Vector2D;
   oldLength: number;
   pointerType: string;
@@ -43,7 +44,8 @@ export function useWallGripDrag(params: {
     splitSharedVertexForWall,
     commitWallVertexDrag,
     setSelectedEntity,
-    setSelectedWallAnchorMode
+    setSelectedWallAnchorMode,
+    setActiveAnchorVertexId
   } = useProjectStore();
 
   const [activeDrag, setActiveDrag] = useState<ActiveWallDragState | null>(null);
@@ -69,6 +71,8 @@ export function useWallGripDrag(params: {
 
   /**
    * Inicia el arrastre de una manija de extremo de muro (vStart o vEnd).
+   * Por defecto mueve el nodo unido con todas sus paredes conectadas;
+   * con Alt presionado despega únicamente este muro del nodo compartido.
    */
   const handleGripPointerDown = useCallback(
     (
@@ -82,19 +86,28 @@ export function useWallGripDrag(params: {
 
       setSelectedEntity({ type: 'wall', id: wallId });
 
-      try {
-        (e.currentTarget as Element).setPointerCapture(e.pointerId);
-      } catch {
-        // Fallback silencioso en entornos de prueba o navegadores antiguos
-      }
-
       const wall = project.walls.find((w) => w.id === wallId);
       if (!wall) return;
 
       const verticesMap = new Map(project.vertices.map((v) => [v.id, v]));
       const vStart = verticesMap.get(wall.startVertexId);
       const vEnd = verticesMap.get(wall.endVertexId);
-      if (!vStart || !vEnd) return;
+      const targetVertex = verticesMap.get(vertexId);
+      if (!vStart || !vEnd || !targetVertex) return;
+
+      const detachOnDrag = Boolean(e.altKey);
+
+      // Si el nodo está fijado con candado y no se pidió despegar con Alt, solo marcarlo activo
+      if (targetVertex.isPinned && !detachOnDrag) {
+        setActiveAnchorVertexId(vertexId);
+        return;
+      }
+
+      try {
+        (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      } catch {
+        // Fallback silencioso en entornos de prueba o navegadores antiguos
+      }
 
       const oldLength = Math.hypot(vEnd.x - vStart.x, vEnd.y - vStart.y);
       const fixedVertexPos = draggedEnd === 'start' ? { x: vEnd.x, y: vEnd.y } : { x: vStart.x, y: vStart.y };
@@ -109,6 +122,7 @@ export function useWallGripDrag(params: {
         wallId,
         draggedVertexId: vertexId,
         draggedEnd,
+        detachOnDrag,
         fixedVertexPos,
         oldLength,
         pointerType: e.pointerType || 'mouse',
@@ -124,7 +138,78 @@ export function useWallGripDrag(params: {
       setActiveDrag(state);
       setActiveSnapResult(null);
     },
-    [project, setSelectedEntity]
+    [project, setSelectedEntity, setActiveAnchorVertexId]
+  );
+
+  /**
+   * Inicia el arrastre directo de cualquier nodo (vértice) del plano.
+   * Mueve todas las paredes conectadas al nodo preservando los ambientes cerrados.
+   */
+  const handleVertexPointerDown = useCallback(
+    (e: React.PointerEvent, vertexId: string) => {
+      e.stopPropagation();
+      e.preventDefault();
+
+      const verticesMap = new Map(project.vertices.map((v) => [v.id, v]));
+      const targetVertex = verticesMap.get(vertexId);
+      if (!targetVertex) return;
+
+      // Nodo fijado manualmente: solo seleccionarlo (para permitir destrabar desde su pill)
+      if (targetVertex.isPinned) {
+        setActiveAnchorVertexId(vertexId);
+        return;
+      }
+
+      try {
+        (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      } catch {
+        // Fallback silencioso en entornos de prueba
+      }
+
+      const incidentWall = project.walls.find(
+        (w) =>
+          w.levelId === project.activeLevelId &&
+          (w.startVertexId === vertexId || w.endVertexId === vertexId)
+      );
+      let fixedVertexPos: Vector2D = { x: targetVertex.x, y: targetVertex.y };
+      let oldLength = 0;
+      if (incidentWall) {
+        const oppId =
+          incidentWall.startVertexId === vertexId
+            ? incidentWall.endVertexId
+            : incidentWall.startVertexId;
+        const opp = verticesMap.get(oppId);
+        if (opp) {
+          fixedVertexPos = { x: opp.x, y: opp.y };
+          oldLength = Math.hypot(targetVertex.x - opp.x, targetVertex.y - opp.y);
+        }
+      }
+
+      pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+      hasMovedFarRef.current = false;
+      initialVertexIdRef.current = vertexId;
+      dragInitialProjectRef.current = cloneProject(project);
+
+      const state: ActiveWallDragState = {
+        wallId: null,
+        draggedVertexId: vertexId,
+        detachOnDrag: false,
+        fixedVertexPos,
+        oldLength,
+        pointerType: e.pointerType || 'mouse',
+        touchClientPos: { x: e.clientX, y: e.clientY },
+        currentPointWorld: { x: targetVertex.x, y: targetVertex.y },
+        currentLengthM: oldLength,
+        currentAngleDeg: 0
+      };
+
+      activeDragRef.current = state;
+      snapResultRef.current = null;
+      lastSnapTypeRef.current = 'none';
+      setActiveDrag(state);
+      setActiveSnapResult(null);
+    },
+    [project, setActiveAnchorVertexId]
   );
 
   /**
@@ -145,11 +230,13 @@ export function useWallGripDrag(params: {
           return;
         }
         hasMovedFarRef.current = true;
-        // Ahora que se confirmó el arrastre intencional, independizar el vértice sin ensuciar Undo/disco
-        const newVertexId = splitSharedVertexForWall(drag.wallId, drag.draggedVertexId, {
-          skipHistory: true
-        });
-        drag.draggedVertexId = newVertexId;
+        // Solo despegar el vértice compartido si el usuario lo solicitó explícitamente (Alt + arrastrar)
+        if (drag.detachOnDrag && drag.wallId) {
+          const newVertexId = splitSharedVertexForWall(drag.wallId, drag.draggedVertexId, {
+            skipHistory: true
+          });
+          drag.draggedVertexId = newVertexId;
+        }
       }
 
       e.stopPropagation();
@@ -174,14 +261,22 @@ export function useWallGripDrag(params: {
       const isShift = 'shiftKey' in e ? Boolean((e as React.PointerEvent).shiftKey) : false;
       const effectiveOrtho = isOrthoMode || isShift;
 
+      const activeLevelWalls = project.walls.filter((w) => w.levelId === project.activeLevelId);
+      const activeLevelVertexIds = new Set<string>([drag.draggedVertexId]);
+      for (const w of activeLevelWalls) {
+        activeLevelVertexIds.add(w.startVertexId);
+        activeLevelVertexIds.add(w.endVertexId);
+      }
+      const activeLevelVertices = project.vertices.filter((v) => activeLevelVertexIds.has(v.id));
+
       // Evaluar snap magnético (vértices, empalmes en T, smart guides, polar/orto)
       const snapResult = findWallDragSnap({
         point: rawPoint,
         fixedPoint: drag.fixedVertexPos,
-        draggedWallId: drag.wallId,
+        draggedWallId: drag.wallId ?? undefined,
         draggedVertexId: drag.draggedVertexId,
-        allWalls: project.walls.filter((w) => w.levelId === project.activeLevelId),
-        allVertices: project.vertices,
+        allWalls: activeLevelWalls,
+        allVertices: activeLevelVertices,
         options: {
           orthoMode: effectiveOrtho
         }
@@ -260,8 +355,11 @@ export function useWallGripDrag(params: {
       }
 
       if (!hasMovedFarRef.current) {
-        // Fue un toque/clic sin arrastre: fijar este extremo como punto de anclaje para edición
-        setSelectedWallAnchorMode(drag.draggedEnd);
+        // Fue un toque/clic sin arrastre: activar este nodo y (si venía de un muro) su referencia de edición
+        setActiveAnchorVertexId(drag.draggedVertexId);
+        if (drag.wallId && drag.draggedEnd) {
+          setSelectedWallAnchorMode(drag.draggedEnd);
+        }
         if (typeof navigator !== 'undefined' && navigator.vibrate) {
           navigator.vibrate(10);
         }
@@ -273,7 +371,7 @@ export function useWallGripDrag(params: {
       }
 
       const snap = snapResultRef.current;
-      const finalPos = snap ? snap.snappedPoint : drag.fixedVertexPos;
+      const finalPos = snap ? snap.snappedPoint : drag.currentPointWorld ?? drag.fixedVertexPos;
       const mergeWithVertexId = snap?.targetType === 'vertex' ? snap.targetVertexId : undefined;
 
       // Si encajó con éxito en un vértice o muro, disparar micro-vibración háptica final
@@ -298,7 +396,7 @@ export function useWallGripDrag(params: {
       setActiveDrag(null);
       setActiveSnapResult(null);
     },
-    [commitWallVertexDrag, setSelectedWallAnchorMode]
+    [commitWallVertexDrag, setSelectedWallAnchorMode, setActiveAnchorVertexId]
   );
 
   // Referencias estables para listeners globales (evita re-suscribir en cada frame a 60 fps)
@@ -339,6 +437,7 @@ export function useWallGripDrag(params: {
     setIsOrthoMode,
     toggleOrthoMode,
     handleGripPointerDown,
+    handleVertexPointerDown,
     handleGripPointerMove,
     handleGripPointerUp
   };

@@ -23,7 +23,6 @@ export interface WallsLayerProps {
   zoom: number;
   selectedWallId: string | null;
   selectedWallIds?: ReadonlySet<string>;
-  selectedWallAnchorMode?: 'start' | 'end' | 'center';
   showDimensions: boolean;
   isArchitectureLocked: boolean;
   activeDrag?: ActiveWallDragState | null;
@@ -41,10 +40,11 @@ interface WallGripProps {
   x: number;
   y: number;
   end: 'start' | 'end';
+  endLabel: 'A' | 'B';
   wallId: string;
   vertexId: string;
   isDragged: boolean;
-  isAnchor: boolean;
+  isPinned: boolean;
   isLocked: boolean;
   actions: WallGripActions;
 }
@@ -53,14 +53,15 @@ const WallGrip: React.FC<WallGripProps> = ({
   x,
   y,
   end,
+  endLabel,
   wallId,
   vertexId,
   isDragged,
-  isAnchor,
+  isPinned,
   isLocked,
   actions
 }) => {
-  const accent = isDragged ? W.gripActive : isAnchor ? '#2563eb' : '#059669';
+  const accent = isDragged ? W.gripActive : isPinned ? W.gripPinned : W.gripMovable;
   const group = end === 'start' ? 'group/grip-start' : 'group/grip-end';
   const hover = end === 'start' ? 'group-hover/grip-start:scale-125' : 'group-hover/grip-end:scale-125';
   const isTouchDevice = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
@@ -68,26 +69,31 @@ const WallGrip: React.FC<WallGripProps> = ({
 
   return (
     <g
-      className={`${isLocked ? 'cursor-not-allowed' : 'cursor-move'} ${group}`}
+      className={`${isLocked ? 'cursor-not-allowed' : isPinned ? 'cursor-pointer' : 'cursor-move'} ${group}`}
       onPointerDown={(e) => !isLocked && actions.onGripDown(e, wallId, end, vertexId)}
       onPointerMove={(e) => !isLocked && actions.onGripMove(e)}
       onPointerUp={(e) => !isLocked && actions.onGripRelease(e)}
       onPointerCancel={(e) => !isLocked && actions.onGripRelease(e)}
     >
+      <title>
+        {isPinned
+          ? `Nodo ${endLabel} fijado (Alt+arrastrar para despegar pared o destrabar desde el nodo)`
+          : `Nodo ${endLabel} · Arrastrar mueve nodo unido · Alt+arrastrar despega pared`}
+      </title>
       {/* Hitbox táctil ergonómica amplia */}
       <circle cx={x} cy={y} r={hitRadius} fill="transparent" pointerEvents="all" />
 
-      {/* Halo exterior de anclaje fijo */}
-      {isAnchor && (
+      {/* Halo exterior solo cuando el usuario fijó este nodo con candado */}
+      {isPinned && (
         <circle
           cx={x}
           cy={y}
           r={W.gripHaloRadiusPx + 4}
           fill="none"
-          stroke="#2563eb"
+          stroke={W.gripPinned}
           strokeWidth={1.5}
           strokeDasharray="3 2"
-          className="pointer-events-none animate-pulse"
+          className="pointer-events-none"
         />
       )}
 
@@ -98,25 +104,25 @@ const WallGrip: React.FC<WallGripProps> = ({
         r={W.gripHaloRadiusPx}
         fill={W.gripFill}
         stroke={accent}
-        strokeWidth={isAnchor ? 3 : 2}
+        strokeWidth={isPinned ? 2.5 : 2}
         className={`drop-shadow pointer-events-none ${hover} transition-transform`}
       />
 
       {/* Núcleo central */}
       <circle cx={x} cy={y} r={W.gripCoreRadiusPx} fill={accent} className="pointer-events-none" />
 
-      {/* Insignia indicadora de rol de nodo (Fijo vs Móvil) */}
+      {/* Insignia discreta: letra A/B para referencia de largo, o candado solo si está fijado */}
       {!isDragged && (
-        <g transform={`translate(${x}, ${y - 17})`} className="pointer-events-none select-none">
+        <g transform={`translate(${x}, ${y - 16})`} className="pointer-events-none select-none">
           <rect
-            x={isAnchor ? -18 : -20}
-            y={-8}
-            width={isAnchor ? 36 : 40}
-            height={16}
+            x={isPinned ? -20 : -9}
+            y={-7.5}
+            width={isPinned ? 40 : 18}
+            height={15}
             rx={4}
-            fill={isAnchor ? '#1e3a8a' : '#065f46'}
+            fill={isPinned ? W.gripPinnedBadgeFill : W.gripMovable}
             fillOpacity={0.92}
-            stroke={isAnchor ? '#60a5fa' : '#34d399'}
+            stroke={isPinned ? W.gripPinnedBadgeStroke : W.gripFill}
             strokeWidth={1}
             className="drop-shadow-sm"
           />
@@ -128,9 +134,9 @@ const WallGrip: React.FC<WallGripProps> = ({
             fontSize={8}
             fontWeight="bold"
             fontFamily="monospace"
-            fill="#ffffff"
+            fill={W.gripBadgeText}
           >
-            {isAnchor ? '🔒 Fijo' : '↔ Móvil'}
+            {isPinned ? `🔒 ${endLabel}` : endLabel}
           </text>
         </g>
       )}
@@ -145,7 +151,6 @@ export const WallsLayer: React.FC<WallsLayerProps> = React.memo(
     zoom,
     selectedWallId,
     selectedWallIds,
-    selectedWallAnchorMode,
     showDimensions,
     isArchitectureLocked,
     activeDrag,
@@ -237,10 +242,11 @@ export const WallsLayer: React.FC<WallsLayerProps> = React.memo(
                         x={vStart.x * zoom}
                         y={vStart.y * zoom}
                         end="start"
+                        endLabel="A"
                         wallId={wall.id}
                         vertexId={vStart.id}
                         isDragged={draggedEnd === 'start'}
-                        isAnchor={selectedWallAnchorMode !== 'end'}
+                        isPinned={Boolean(vStart.isPinned)}
                         isLocked={isArchitectureLocked}
                         actions={gripActions}
                       />
@@ -248,10 +254,11 @@ export const WallsLayer: React.FC<WallsLayerProps> = React.memo(
                         x={vEnd.x * zoom}
                         y={vEnd.y * zoom}
                         end="end"
+                        endLabel="B"
                         wallId={wall.id}
                         vertexId={vEnd.id}
                         isDragged={draggedEnd === 'end'}
-                        isAnchor={selectedWallAnchorMode === 'end'}
+                        isPinned={Boolean(vEnd.isPinned)}
                         isLocked={isArchitectureLocked}
                         actions={gripActions}
                       />

@@ -57,6 +57,8 @@ export const SurveyActionSheets: React.FC<SurveyActionSheetsProps> = ({
     selectedWallAnchorMode,
     setSelectedWallAnchorMode,
     setActiveAnchorVertexId,
+    toggleVertexPin,
+    detachWallEndpoint,
     updateOpening,
     deleteOpening
   } = useProjectStore();
@@ -177,7 +179,7 @@ export const SurveyActionSheets: React.FC<SurveyActionSheetsProps> = ({
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-[10px] font-bold text-slate-500">LONGITUD DEL MURO</label>
                   <span className="text-[10px] text-slate-400 font-mono">
-                    Fijo: {selectedWallAnchorMode === 'end' ? 'Extremo B' : selectedWallAnchorMode === 'center' ? 'Centro' : 'Extremo A'}
+                    Anclar al estirar: {selectedWallAnchorMode === 'end' ? 'B' : selectedWallAnchorMode === 'center' ? 'Centro' : 'A'}
                   </span>
                 </div>
                 <div className="relative">
@@ -197,7 +199,7 @@ export const SurveyActionSheets: React.FC<SurveyActionSheetsProps> = ({
                   </span>
                 </div>
 
-                {/* Selector táctil de punto de anclaje */}
+                {/* Selector de dirección al cambiar largo */}
                 <div className="grid grid-cols-3 gap-1 pt-1.5">
                   <button
                     type="button"
@@ -208,7 +210,7 @@ export const SurveyActionSheets: React.FC<SurveyActionSheetsProps> = ({
                         : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    🔒 Extremo A
+                    Anclar A
                   </button>
                   <button
                     type="button"
@@ -230,9 +232,75 @@ export const SurveyActionSheets: React.FC<SurveyActionSheetsProps> = ({
                         : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    🔒 Extremo B
+                    Anclar B
                   </button>
                 </div>
+
+                {/* Acciones de nodos A/B: fijar con candado o despegar de nodo compartido */}
+                {(() => {
+                  const vA = verticesMap.get(selectedWall.startVertexId);
+                  const vB = verticesMap.get(selectedWall.endVertexId);
+                  const isAShared =
+                    project.walls.filter(
+                      (w) =>
+                        w.startVertexId === selectedWall.startVertexId ||
+                        w.endVertexId === selectedWall.startVertexId
+                    ).length > 1;
+                  const isBShared =
+                    project.walls.filter(
+                      (w) =>
+                        w.startVertexId === selectedWall.endVertexId ||
+                        w.endVertexId === selectedWall.endVertexId
+                    ).length > 1;
+                  return (
+                    <div className="grid grid-cols-2 gap-1 pt-1.5">
+                      {vA && (
+                        <button
+                          type="button"
+                          onClick={() => toggleVertexPin(vA.id)}
+                          className={`py-1.5 px-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                            vA.isPinned
+                              ? 'bg-amber-100 text-amber-900 border-amber-400'
+                              : 'bg-white text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          {vA.isPinned ? '🔒 A fijado' : 'Fijar A'}
+                        </button>
+                      )}
+                      {vB && (
+                        <button
+                          type="button"
+                          onClick={() => toggleVertexPin(vB.id)}
+                          className={`py-1.5 px-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                            vB.isPinned
+                              ? 'bg-amber-100 text-amber-900 border-amber-400'
+                              : 'bg-white text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          {vB.isPinned ? '🔒 B fijado' : 'Fijar B'}
+                        </button>
+                      )}
+                      {isAShared && (
+                        <button
+                          type="button"
+                          onClick={() => detachWallEndpoint(selectedWall.id, selectedWall.startVertexId)}
+                          className="py-1.5 px-2 rounded-xl text-xs font-bold border bg-orange-50 text-orange-900 border-orange-300 cursor-pointer"
+                        >
+                          ✂ Despegar A
+                        </button>
+                      )}
+                      {isBShared && (
+                        <button
+                          type="button"
+                          onClick={() => detachWallEndpoint(selectedWall.id, selectedWall.endVertexId)}
+                          className="py-1.5 px-2 rounded-xl text-xs font-bold border bg-orange-50 text-orange-900 border-orange-300 cursor-pointer"
+                        >
+                          ✂ Despegar B
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Ajuste fino por Deltas rápidos */}
                 <div className="grid grid-cols-4 gap-1 pt-1.5">

@@ -11,6 +11,8 @@ export interface WallVertex {
   id: string;
   x: number; // Coordenada X en metros en el plano global del edificio
   y: number; // Coordenada Y en metros en el plano global del edificio
+  /** Si el usuario activó el candado manual para fijar este nodo como referencia de obra */
+  isPinned?: boolean;
 }
 
 export interface WallFaceReference {
