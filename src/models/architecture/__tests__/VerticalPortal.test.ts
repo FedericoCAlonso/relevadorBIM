@@ -177,4 +177,105 @@ describe('VerticalPortal — Escaleras, Ascensores y Plenos Multinivel', () => {
     useProjectStore.getState().undo();
     expect(useProjectStore.getState().project.verticalPortals).toHaveLength(1);
   });
+
+  it('7. computeElevatorRenderGeometry genera puerta arquitectónica diferenciada (telescópica, central y manual batiente) y acota su ancho al hueco', () => {
+    const telescopic = computeElevatorRenderGeometry({
+      width: 1.6,
+      length: 1.6,
+      elevatorConfig: {
+        capacityKg: 450,
+        motorPowerKW: 5.5,
+        hasMachineRoomAbove: true,
+        doorType: 'telescopic',
+        doorSide: 'south',
+        doorWidthM: 0.8
+      }
+    });
+    expect(telescopic.doorWidthM).toBeCloseTo(0.8, 3);
+    expect(telescopic.doorJambs).toHaveLength(2);
+    expect(telescopic.doorLeaves).toHaveLength(2);
+    expect(telescopic.doorArrows).toHaveLength(3);
+    expect(telescopic.doorSwingArc).toBeUndefined();
+
+    const central = computeElevatorRenderGeometry({
+      width: 1.6,
+      length: 1.6,
+      elevatorConfig: {
+        capacityKg: 450,
+        motorPowerKW: 5.5,
+        hasMachineRoomAbove: true,
+        doorType: 'central',
+        doorSide: 'east',
+        doorWidthM: 0.9
+      }
+    });
+    expect(central.doorWidthM).toBeCloseTo(0.9, 3);
+    expect(central.doorLeaves).toHaveLength(2);
+    expect(central.doorArrows).toHaveLength(6);
+    expect(central.doorCutLine.x1).toBeCloseTo(0.8, 3);
+    expect(central.doorCutLine.x2).toBeCloseTo(0.8, 3);
+
+    const manual = computeElevatorRenderGeometry({
+      width: 1.6,
+      length: 1.6,
+      elevatorConfig: {
+        capacityKg: 450,
+        motorPowerKW: 5.5,
+        hasMachineRoomAbove: true,
+        doorType: 'manual',
+        doorSide: 'west',
+        doorWidthM: 0.8
+      }
+    });
+    expect(manual.doorLeaves).toHaveLength(1);
+    expect(manual.doorArrows).toHaveLength(0);
+    expect(manual.doorSwingArc).toBeDefined();
+    expect(manual.doorSwingArc?.sweepFlag).toBe(1);
+    expect(manual.doorSwingArc?.sampledPoints).toHaveLength(9);
+    // La hoja batiente abre hacia afuera del hueco (en lado oeste: x < -hw)
+    expect(manual.doorLeaves[0].x2).toBeCloseTo(-1.6, 2);
+
+    // Ancho solicitado mayor que la cara del pasadizo se recorta respetando jambas
+    const clamped = computeElevatorRenderGeometry({
+      width: 1.0,
+      length: 1.4,
+      elevatorConfig: {
+        capacityKg: 300,
+        motorPowerKW: 4,
+        hasMachineRoomAbove: false,
+        doorType: 'telescopic',
+        doorSide: 'north',
+        doorWidthM: 1.2
+      }
+    });
+    expect(clamped.doorWidthM).toBeLessThanOrEqual(0.85);
+    expect(clamped.doorWidthM).toBeGreaterThanOrEqual(0.55);
+  });
+
+  it('8. La exportación DXF incluye las jambas, hojas y arco de puerta del ascensor en ARQ_CIRCULACION_VERT', () => {
+    const store = useProjectStore.getState();
+    const baseLevelId = store.project.activeLevelId;
+    store.addVerticalPortal({
+      ...createDefaultVerticalPortal({
+        type: 'elevator',
+        baseLevelId,
+        targetLevelId: baseLevelId,
+        x: 3.0,
+        y: 3.0
+      }),
+      elevatorConfig: {
+        capacityKg: 450,
+        motorPowerKW: 5.5,
+        hasMachineRoomAbove: true,
+        doorType: 'manual',
+        doorSide: 'south',
+        doorWidthM: 0.8
+      }
+    });
+
+    const dxf = exportProjectToDxf(useProjectStore.getState().project);
+    const portalLineMatches = dxf.match(/LINE\n8\nARQ_CIRCULACION_VERT/g) ?? [];
+    // 4 bordes + 2 diagonales + 2 jambas + 1 hoja + 8 segmentos de arco = 17 líneas
+    expect(portalLineMatches.length).toBeGreaterThanOrEqual(17);
+  });
 });

@@ -276,19 +276,6 @@ export function useSurveyViewModel() {
   const [isAddingDimension, setIsAddingDimension] = useState(false);
   const [dimensionP1, setDimensionP1] = useState<{ x: number; y: number } | null>(null);
 
-  const handleSetIsConnectingConduit = useCallback((connecting: boolean | ((prev: boolean) => boolean)) => {
-    setIsConnectingConduit((prev) => {
-      const next = typeof connecting === 'function' ? connecting(prev) : connecting;
-      if (!next) {
-        setPendingConduitStartId(null);
-        setPendingConduitWaypoints([]);
-      }
-      return next;
-    });
-    setIsAddingDimension(false);
-    setDimensionP1(null);
-  }, []);
-
   const cancelConduitConnection = useCallback(() => {
     setIsConnectingConduit(false);
     setPendingConduitStartId(null);
@@ -444,6 +431,29 @@ export function useSurveyViewModel() {
     setMovingBasePoint(null);
     setMovingAnchorPreset(null);
   }, []);
+
+  const handleSetIsConnectingConduit = useCallback(
+    (connecting: boolean | ((prev: boolean) => boolean)) => {
+      const next = typeof connecting === 'function' ? connecting(isConnectingConduit) : connecting;
+      setIsConnectingConduit(next);
+      if (!next) {
+        setPendingConduitStartId(null);
+        setPendingConduitWaypoints([]);
+      } else {
+        setSelectedSymbolId(null);
+        setIsDrawingOverhang(false);
+        setOverhangSpaceId(null);
+        setOverhangP1(null);
+        setIsMovingSpace(false);
+        setMovingSpaceId(null);
+        setMovingBasePoint(null);
+        setMovingAnchorPreset(null);
+      }
+      setIsAddingDimension(false);
+      setDimensionP1(null);
+    },
+    [isConnectingConduit]
+  );
 
   const handleMoveSpaceCanvasClick = useCallback(
     (worldX: number, worldY: number) => {

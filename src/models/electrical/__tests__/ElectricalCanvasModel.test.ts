@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   resolvePanelSymbolId,
   isCeilingSymbol,
+  shouldInterceptElectricalNodeClick,
   computeTerminalReferenceBadge,
   computeConduitCanvasPath,
   resolveConduitVisualSpec
@@ -140,5 +141,12 @@ describe('electricalCanvasModel - cálculos visuales de planta eléctrica', () =
     expect(spec.planeGlyph).toBe('☁');
     expect(spec.strokeDasharray).toBe(CAD_ELECTRICAL_STYLES.conduitDashCorrugated);
     expect(spec.labelText).toBe('C1 · Ø19mm');
+  });
+
+  it('shouldInterceptElectricalNodeClick permite seleccionar bocas y tableros al trazar cañerías', () => {
+    expect(shouldInterceptElectricalNodeClick(true, true)).toBe(false);
+    expect(shouldInterceptElectricalNodeClick(true, false)).toBe(true);
+    expect(shouldInterceptElectricalNodeClick(false, true)).toBe(false);
+    expect(shouldInterceptElectricalNodeClick(false, false)).toBe(false);
   });
 });

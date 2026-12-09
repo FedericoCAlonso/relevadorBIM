@@ -5,7 +5,10 @@ import React from 'react';
 import type { Panel, Circuit } from '../../../../models/electrical/ElectricalModel';
 import type { Wall, WallVertex } from '../../../../models/architecture/Wall';
 import { calculateWallSnap } from '../../../../models/architecture/Wall';
-import { resolvePanelSymbolId } from '../../../../models/electrical/electricalCanvasModel';
+import {
+  resolvePanelSymbolId,
+  shouldInterceptElectricalNodeClick
+} from '../../../../models/electrical/electricalCanvasModel';
 import { AeaCanvasSymbol } from '../../electrical/AeaSymbolIcon';
 import { CAD_ELECTRICAL_STYLES as S } from '../../../../config';
 import type { ActiveNodeDragState } from './layerTypes';
@@ -77,7 +80,7 @@ export const PanelsLayer: React.FC<PanelsLayerProps> = React.memo(
           <g
             key={panel.id}
             transform={`translate(${pxX}, ${pxY})`}
-            className={`touch-none ${isSelected ? 'cursor-move' : 'cursor-pointer'}`}
+            className={`touch-none ${isSelected && !isConnectingConduit ? 'cursor-move' : 'cursor-pointer'}`}
             onPointerDown={(e) => {
               if (isNodeDragBlocked) return;
               if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -156,7 +159,7 @@ export const PanelsLayer: React.FC<PanelsLayerProps> = React.memo(
             }}
             onClick={(e) => {
               if (wasDraggingRecentlyRef.current()) return;
-              if (isInteractionInterceptedRef.current && !isConnectingConduit) {
+              if (shouldInterceptElectricalNodeClick(isInteractionInterceptedRef.current, isConnectingConduit)) {
                 e.stopPropagation();
                 triggerPlacementRef.current(e.clientX, e.clientY);
                 return;
@@ -193,7 +196,7 @@ export const PanelsLayer: React.FC<PanelsLayerProps> = React.memo(
               r={isSelected ? S.panelHitRadiusSelectedPx : S.panelHitRadiusDefaultPx}
               fill="transparent"
               pointerEvents="all"
-              className={isSelected ? 'cursor-move' : 'cursor-pointer'}
+              className={isSelected && !isConnectingConduit ? 'cursor-move' : 'cursor-pointer'}
             />
             {isSelected && (
               <circle

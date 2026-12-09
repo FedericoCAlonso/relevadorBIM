@@ -16,7 +16,8 @@ import { calculateWallSnap } from '../../../../models/architecture/Wall';
 import { formatElementLabel } from '../../../../models/electrical/elementLabelling';
 import {
   isCeilingSymbol,
-  computeTerminalReferenceBadge
+  computeTerminalReferenceBadge,
+  shouldInterceptElectricalNodeClick
 } from '../../../../models/electrical/electricalCanvasModel';
 import { AeaCanvasSymbol } from '../../electrical/AeaSymbolIcon';
 import { CAD_ELECTRICAL_STYLES as S } from '../../../../config';
@@ -102,11 +103,12 @@ export const ElectricalElementsLayer: React.FC<ElectricalElementsLayerProps> = R
           element.isTerminalReference || element.symbolId === 'sym-terminal-referencia'
         );
 
-        const cursorClass = isSelected
-          ? 'cursor-move'
-          : isTerminalRef
-          ? 'cursor-grab active:cursor-grabbing'
-          : 'cursor-pointer';
+        const cursorClass =
+          isSelected && !isConnectingConduit
+            ? 'cursor-move'
+            : isTerminalRef && !isConnectingConduit
+            ? 'cursor-grab active:cursor-grabbing'
+            : 'cursor-pointer';
 
         return (
           <g
@@ -197,13 +199,17 @@ export const ElectricalElementsLayer: React.FC<ElectricalElementsLayerProps> = R
             }}
             onClick={(e) => {
               if (wasDraggingRecentlyRef.current()) return;
-              if (isInteractionInterceptedRef.current) {
+              if (shouldInterceptElectricalNodeClick(isInteractionInterceptedRef.current, isConnectingConduit)) {
                 e.stopPropagation();
                 triggerPlacementRef.current(e.clientX, e.clientY);
                 return;
               }
               e.stopPropagation();
-              onElectricalElementClick?.(element.id, e.shiftKey);
+              if (isConnectingConduit) {
+                onElectricalElementClick?.(element.id);
+              } else {
+                onElectricalElementClick?.(element.id, e.shiftKey);
+              }
             }}
             onDoubleClick={(e) => {
               if (wasDraggingRecentlyRef.current()) return;
@@ -213,7 +219,11 @@ export const ElectricalElementsLayer: React.FC<ElectricalElementsLayerProps> = R
                 return;
               }
               e.stopPropagation();
-              onElectricalElementDoubleClick?.(element.id);
+              if (isConnectingConduit) {
+                onElectricalElementClick?.(element.id);
+              } else {
+                onElectricalElementDoubleClick?.(element.id);
+              }
             }}
             onMouseDown={(e) => e.stopPropagation()}
           >
@@ -222,7 +232,7 @@ export const ElectricalElementsLayer: React.FC<ElectricalElementsLayerProps> = R
               r={isSelected ? S.elementHitRadiusSelectedPx : S.elementHitRadiusDefaultPx}
               fill="transparent"
               pointerEvents="all"
-              className={isSelected ? 'cursor-move' : 'cursor-pointer'}
+              className={isSelected && !isConnectingConduit ? 'cursor-move' : 'cursor-pointer'}
             />
             {isSelected && (
               <circle

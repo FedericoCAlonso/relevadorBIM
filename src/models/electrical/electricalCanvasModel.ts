@@ -34,6 +34,20 @@ export function isCeilingSymbol(symbolId: string): boolean {
   return symbolId.includes('techo') || symbolId.includes('ventilador');
 }
 
+/**
+ * Determina si el clic sobre un nodo eléctrico (boca o tablero) debe ser
+ * interceptado por herramientas de emplazamiento del lienzo (cota, alero,
+ * símbolo activo, calibración, etc.).
+ * En modo de trazado de cañerías (`isConnectingConduit`), los nodos eléctricos
+ * NUNCA deben ser interceptados porque son los extremos seleccionables del conducto.
+ */
+export function shouldInterceptElectricalNodeClick(
+  isInteractionIntercepted: boolean,
+  isConnectingConduit: boolean
+): boolean {
+  return isInteractionIntercepted && !isConnectingConduit;
+}
+
 export interface TerminalBadgeSpec {
   targetText: string;
   specText: string;

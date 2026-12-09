@@ -670,7 +670,6 @@ export const ElevationCanvas: React.FC<ElevationCanvasProps> = memo(({
               onPointerDown={(e) => {
                 e.stopPropagation();
                 if (isConnectingConduit) {
-                  handleBoxClickInConnectMode(b.id);
                   return;
                 }
                 const world = clientToWorld(e.clientX, e.clientY);

@@ -284,24 +284,67 @@ export const VerticalPortalsLayer: React.FC<VerticalPortalsLayerProps> = React.m
                         className="pointer-events-none"
                       />
                     ))}
+                    {/* Calado del vano de puerta sobre el borde del pasadizo */}
                     <line
-                      x1={geom.doorLine.x1 * zoom}
-                      y1={geom.doorLine.y1 * zoom}
-                      x2={geom.doorLine.x2 * zoom}
-                      y2={geom.doorLine.y2 * zoom}
-                      stroke={S.elevator.doorStroke}
-                      strokeWidth={4}
-                      strokeLinecap="round"
+                      x1={geom.doorCutLine.x1 * zoom}
+                      y1={geom.doorCutLine.y1 * zoom}
+                      x2={geom.doorCutLine.x2 * zoom}
+                      y2={geom.doorCutLine.y2 * zoom}
+                      stroke={S.elevator.doorCutFill}
+                      strokeWidth={isSelected ? 4.2 : 3.6}
                       className="pointer-events-none"
                     />
-                    {geom.doorLeafTick && (
+                    {/* Jambas de la puerta de palier */}
+                    {geom.doorJambs.map((jamb, idx) => (
                       <line
-                        x1={geom.doorLeafTick.x1 * zoom}
-                        y1={geom.doorLeafTick.y1 * zoom}
-                        x2={geom.doorLeafTick.x2 * zoom}
-                        y2={geom.doorLeafTick.y2 * zoom}
+                        key={`jamb-${idx}`}
+                        x1={jamb.x1 * zoom}
+                        y1={jamb.y1 * zoom}
+                        x2={jamb.x2 * zoom}
+                        y2={jamb.y2 * zoom}
+                        stroke={isSelected ? S.elevator.strokeSelected : S.elevator.stroke}
+                        strokeWidth={2.2}
+                        strokeLinecap="round"
+                        className="pointer-events-none"
+                      />
+                    ))}
+                    {/* Hojas de puerta (telescópica, apertura central o batiente manual) */}
+                    {geom.doorLeaves.map((leaf, idx) => (
+                      <line
+                        key={`leaf-${idx}`}
+                        x1={leaf.x1 * zoom}
+                        y1={leaf.y1 * zoom}
+                        x2={leaf.x2 * zoom}
+                        y2={leaf.y2 * zoom}
                         stroke={S.elevator.doorStroke}
-                        strokeWidth={1.6}
+                        strokeWidth={2.6}
+                        strokeLinecap="round"
+                        className="pointer-events-none"
+                      />
+                    ))}
+                    {/* Flechas de apertura corrediza (telescópica / central) */}
+                    {geom.doorArrows.map((seg, idx) => (
+                      <line
+                        key={`arrow-${idx}`}
+                        x1={seg.x1 * zoom}
+                        y1={seg.y1 * zoom}
+                        x2={seg.x2 * zoom}
+                        y2={seg.y2 * zoom}
+                        stroke={S.elevator.doorStroke}
+                        strokeWidth={1.3}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="pointer-events-none"
+                      />
+                    ))}
+                    {/* Arco de barrido 90° hacia palier para puerta manual batiente */}
+                    {geom.doorSwingArc && (
+                      <path
+                        d={`M ${geom.doorSwingArc.start.x * zoom} ${geom.doorSwingArc.start.y * zoom} A ${geom.doorSwingArc.radius * zoom} ${geom.doorSwingArc.radius * zoom} 0 0 ${geom.doorSwingArc.sweepFlag} ${geom.doorSwingArc.end.x * zoom} ${geom.doorSwingArc.end.y * zoom}`}
+                        fill="none"
+                        stroke={S.elevator.doorArcStroke}
+                        strokeWidth={1.5}
+                        strokeDasharray="3 3"
                         className="pointer-events-none"
                       />
                     )}
@@ -311,7 +354,7 @@ export const VerticalPortalsLayer: React.FC<VerticalPortalsLayerProps> = React.m
                       width={Math.min(wPx - 6, 76)}
                       height={powerText ? 22 : 14}
                       rx={3}
-                      fill="#ffffff"
+                      fill={S.elevator.labelBadgeFill}
                       fillOpacity={0.88}
                       className="pointer-events-none"
                     />

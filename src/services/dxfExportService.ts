@@ -213,6 +213,22 @@ export function exportProjectToDxf(project: BuildingProject): string {
         for (const d of geom.crossDiagonals) {
           addLocalLine(d.x1, d.y1, d.x2, d.y2, zLevel);
         }
+        for (const jamb of geom.doorJambs) {
+          addLocalLine(jamb.x1, jamb.y1, jamb.x2, jamb.y2, zLevel);
+        }
+        for (const leaf of geom.doorLeaves) {
+          addLocalLine(leaf.x1, leaf.y1, leaf.x2, leaf.y2, zLevel);
+        }
+        for (const arrow of geom.doorArrows) {
+          addLocalLine(arrow.x1, arrow.y1, arrow.x2, arrow.y2, zLevel);
+        }
+        if (geom.doorSwingArc && geom.doorSwingArc.sampledPoints.length >= 2) {
+          for (let i = 0; i < geom.doorSwingArc.sampledPoints.length - 1; i++) {
+            const pA = geom.doorSwingArc.sampledPoints[i];
+            const pB = geom.doorSwingArc.sampledPoints[i + 1];
+            addLocalLine(pA.x, pA.y, pB.x, pB.y, zLevel);
+          }
+        }
       } else {
         const hw = portal.width / 2;
         const hl = portal.length / 2;

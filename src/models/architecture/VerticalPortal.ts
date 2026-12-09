@@ -32,6 +32,7 @@ export interface ElevatorParameters {
   hasMachineRoomAbove: boolean; // Sala de máquinas superior
   doorType: ElevatorDoorType;
   doorSide?: PortalSide;      // Lado de acceso al palier (default: 'south')
+  doorWidthM?: number;        // Luz libre de puerta de palier en metros (default: 0.80)
 }
 
 export interface ShaftParameters {
@@ -112,6 +113,11 @@ export const ELEVATOR_DOOR_TYPE_OPTIONS: readonly { readonly id: ElevatorDoorTyp
   { id: 'manual', label: 'Manual' }
 ] as const;
 
+export const DEFAULT_ELEVATOR_DOOR_WIDTH_M = 0.80;
+export const ELEVATOR_DOOR_MIN_WIDTH_M = 0.55;
+export const ELEVATOR_DOOR_JAMB_MARGIN_M = 0.16;
+export const ELEVATOR_DOOR_WIDTH_PRESETS: readonly number[] = [0.70, 0.80, 0.90, 1.10] as const;
+
 export const PORTAL_SIDE_OPTIONS: readonly { readonly id: PortalSide; readonly label: string }[] = [
   { id: 'south', label: 'Sur' },
   { id: 'north', label: 'Norte' },
@@ -189,7 +195,8 @@ export function createDefaultVerticalPortal(params: {
       motorPowerKW: 5.5,
       hasMachineRoomAbove: true,
       doorType: 'telescopic',
-      doorSide: 'south'
+      doorSide: 'south',
+      doorWidthM: DEFAULT_ELEVATOR_DOOR_WIDTH_M
     };
   } else {
     base.shaftConfig = {
@@ -454,45 +461,168 @@ export function computeStairsRenderGeometry(
   };
 }
 
+export interface ElevatorDoorSwingArc {
+  start: Vector2D;
+  end: Vector2D;
+  radius: number;
+  sweepFlag: 0 | 1;
+  sampledPoints: Vector2D[];
+}
+
 export interface ElevatorRenderGeometry {
   crossDiagonals: [LocalLine2D, LocalLine2D];
   doorLine: LocalLine2D;
+  doorCutLine: LocalLine2D;
+  doorJambs: [LocalLine2D, LocalLine2D];
+  doorLeaves: LocalLine2D[];
+  doorArrows: LocalLine2D[];
+  doorSwingArc?: ElevatorDoorSwingArc;
   doorLeafTick?: LocalLine2D;
+  doorWidthM: number;
+  doorType: ElevatorDoorType;
 }
 
 /**
- * Calcula las líneas de representación normalizada de hueco de ascensor
- * (cruz diagonal de pasadizo + vano de puerta orientada).
+ * Calcula la representación arquitectónica normalizada del hueco de ascensor
+ * (cruz diagonal de pasadizo + vano de puerta con jambas, hojas corredizas o
+ * batientes según tipología y flechas/arco de barrido en el palier).
  */
 export function computeElevatorRenderGeometry(
   portal: Pick<VerticalPortal, 'width' | 'length' | 'elevatorConfig'>
 ): ElevatorRenderGeometry {
-  const hw = Math.max(0.4, portal.width) / 2;
-  const hl = Math.max(0.4, portal.length) / 2;
+  const w = Math.max(0.4, portal.width);
+  const l = Math.max(0.4, portal.length);
+  const hw = w / 2;
+  const hl = l / 2;
   const side: PortalSide = portal.elevatorConfig?.doorSide ?? 'south';
-  const doorFrac = 0.62;
+  const doorType: ElevatorDoorType = portal.elevatorConfig?.doorType ?? 'telescopic';
 
   const crossDiagonals: [LocalLine2D, LocalLine2D] = [
     { x1: -hw, y1: -hl, x2: hw, y2: hl },
     { x1: hw, y1: -hl, x2: -hw, y2: hl }
   ];
 
-  let doorLine: LocalLine2D;
-  let doorLeafTick: LocalLine2D;
+  // Base local dextrógira (det = +1) sobre la cara de acceso:
+  // u recorre el vano [-hd, +hd], v apunta hacia el palier exterior (> 0).
+  let origin: Vector2D;
+  let tangent: Vector2D;
+  let outward: Vector2D;
+  let sideSpan: number;
 
   if (side === 'north') {
-    doorLine = { x1: -hw * doorFrac, y1: -hl, x2: hw * doorFrac, y2: -hl };
-    doorLeafTick = { x1: -hw * doorFrac * 0.5, y1: -hl - 0.08, x2: hw * doorFrac * 0.5, y2: -hl - 0.08 };
+    origin = { x: 0, y: -hl };
+    tangent = { x: -1, y: 0 };
+    outward = { x: 0, y: -1 };
+    sideSpan = w;
   } else if (side === 'east') {
-    doorLine = { x1: hw, y1: -hl * doorFrac, x2: hw, y2: hl * doorFrac };
-    doorLeafTick = { x1: hw + 0.08, y1: -hl * doorFrac * 0.5, x2: hw + 0.08, y2: hl * doorFrac * 0.5 };
+    origin = { x: hw, y: 0 };
+    tangent = { x: 0, y: -1 };
+    outward = { x: 1, y: 0 };
+    sideSpan = l;
   } else if (side === 'west') {
-    doorLine = { x1: -hw, y1: -hl * doorFrac, x2: -hw, y2: hl * doorFrac };
-    doorLeafTick = { x1: -hw - 0.08, y1: -hl * doorFrac * 0.5, x2: -hw - 0.08, y2: hl * doorFrac * 0.5 };
+    origin = { x: -hw, y: 0 };
+    tangent = { x: 0, y: 1 };
+    outward = { x: -1, y: 0 };
+    sideSpan = l;
   } else {
-    doorLine = { x1: -hw * doorFrac, y1: hl, x2: hw * doorFrac, y2: hl };
-    doorLeafTick = { x1: -hw * doorFrac * 0.5, y1: hl + 0.08, x2: hw * doorFrac * 0.5, y2: hl + 0.08 };
+    origin = { x: 0, y: hl };
+    tangent = { x: 1, y: 0 };
+    outward = { x: 0, y: 1 };
+    sideSpan = w;
   }
 
-  return { crossDiagonals, doorLine, doorLeafTick };
+  const maxDoorWidth = Math.max(0.32, sideSpan - ELEVATOR_DOOR_JAMB_MARGIN_M);
+  const minDoorWidth = Math.min(ELEVATOR_DOOR_MIN_WIDTH_M, maxDoorWidth);
+  const requestedWidth = portal.elevatorConfig?.doorWidthM ?? DEFAULT_ELEVATOR_DOOR_WIDTH_M;
+  const doorWidthM = Number(Math.min(maxDoorWidth, Math.max(minDoorWidth, requestedWidth)).toFixed(3));
+  const hd = doorWidthM / 2;
+
+  const toLocal = (u: number, v: number): Vector2D => ({
+    x: Number((origin.x + tangent.x * u + outward.x * v).toFixed(4)),
+    y: Number((origin.y + tangent.y * u + outward.y * v).toFixed(4))
+  });
+  const makeLine = (u1: number, v1: number, u2: number, v2: number): LocalLine2D => {
+    const a = toLocal(u1, v1);
+    const b = toLocal(u2, v2);
+    return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+  };
+
+  const doorCutLine = makeLine(-hd, 0, hd, 0);
+  const doorLine = doorCutLine;
+  const doorJambs: [LocalLine2D, LocalLine2D] = [
+    makeLine(-hd, -0.045, -hd, 0.055),
+    makeLine(hd, -0.045, hd, 0.055)
+  ];
+
+  const doorLeaves: LocalLine2D[] = [];
+  const doorArrows: LocalLine2D[] = [];
+  let doorSwingArc: ElevatorDoorSwingArc | undefined;
+  let doorLeafTick: LocalLine2D | undefined;
+
+  if (doorType === 'manual') {
+    // Puerta batiente de palier: abre 90° hacia afuera del pasadizo
+    doorLeaves.push(makeLine(-hd, 0, -hd, doorWidthM));
+    const arcSegments = 8;
+    const sampledPoints: Vector2D[] = [];
+    for (let i = 0; i <= arcSegments; i++) {
+      const theta = (Math.PI / 2) * (i / arcSegments);
+      sampledPoints.push(toLocal(-hd + doorWidthM * Math.cos(theta), doorWidthM * Math.sin(theta)));
+    }
+    doorSwingArc = {
+      start: sampledPoints[0],
+      end: sampledPoints[sampledPoints.length - 1],
+      radius: doorWidthM,
+      sweepFlag: 1,
+      sampledPoints
+    };
+  } else if (doorType === 'central') {
+    // Puerta corrediza bipartita de apertura central (2 hojas encontradas)
+    const gap = Math.min(0.015, doorWidthM * 0.04);
+    doorLeaves.push(makeLine(-hd, 0.02, -gap, 0.02));
+    doorLeaves.push(makeLine(gap, 0.02, hd, 0.02));
+    doorLeafTick = makeLine(-hd * 0.5, 0.08, hd * 0.5, 0.08);
+
+    const arrowV = 0.13;
+    const arrowInner = Math.min(0.06, hd * 0.2);
+    const arrowOuter = hd * 0.68;
+    const headLen = Math.min(0.065, doorWidthM * 0.1);
+    const headHalf = headLen * 0.58;
+
+    // Flecha izquierda (←)
+    doorArrows.push(makeLine(-arrowInner, arrowV, -arrowOuter, arrowV));
+    doorArrows.push(makeLine(-arrowOuter + headLen, arrowV - headHalf, -arrowOuter, arrowV));
+    doorArrows.push(makeLine(-arrowOuter + headLen, arrowV + headHalf, -arrowOuter, arrowV));
+    // Flecha derecha (→)
+    doorArrows.push(makeLine(arrowInner, arrowV, arrowOuter, arrowV));
+    doorArrows.push(makeLine(arrowOuter - headLen, arrowV - headHalf, arrowOuter, arrowV));
+    doorArrows.push(makeLine(arrowOuter - headLen, arrowV + headHalf, arrowOuter, arrowV));
+  } else {
+    // Puerta telescópica (2 hojas paralelas deslizantes superpuestas hacia un costado)
+    const overlap = hd * 0.16;
+    doorLeaves.push(makeLine(-hd, 0.032, overlap, 0.032));
+    doorLeaves.push(makeLine(-overlap, -0.022, hd, -0.022));
+    doorLeafTick = makeLine(-hd * 0.5, 0.08, hd * 0.5, 0.08);
+
+    const arrowV = 0.13;
+    const arrowSpan = hd * 0.62;
+    const headLen = Math.min(0.07, doorWidthM * 0.11);
+    const headHalf = headLen * 0.58;
+
+    doorArrows.push(makeLine(-arrowSpan, arrowV, arrowSpan, arrowV));
+    doorArrows.push(makeLine(arrowSpan - headLen, arrowV - headHalf, arrowSpan, arrowV));
+    doorArrows.push(makeLine(arrowSpan - headLen, arrowV + headHalf, arrowSpan, arrowV));
+  }
+
+  return {
+    crossDiagonals,
+    doorLine,
+    doorCutLine,
+    doorJambs,
+    doorLeaves,
+    doorArrows,
+    doorSwingArc,
+    doorLeafTick,
+    doorWidthM,
+    doorType
+  };
 }

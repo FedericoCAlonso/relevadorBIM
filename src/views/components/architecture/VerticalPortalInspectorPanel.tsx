@@ -21,11 +21,15 @@ import {
 import type { Level } from '../../../models/architecture/Level';
 import {
   type VerticalPortal,
+  type ElevatorParameters,
   VERTICAL_PORTAL_PRESETS,
   VERTICAL_PORTAL_TYPE_OPTIONS,
   STAIRS_SHAPE_OPTIONS,
   STAIRS_DIRECTION_OPTIONS,
   ELEVATOR_DOOR_TYPE_OPTIONS,
+  ELEVATOR_DOOR_WIDTH_PRESETS,
+  DEFAULT_ELEVATOR_DOOR_WIDTH_M,
+  ELEVATOR_DOOR_MIN_WIDTH_M,
   PORTAL_SIDE_OPTIONS
 } from '../../../models/architecture/VerticalPortal';
 import { confirmAction } from '../../../viewmodels/useDialogStore';
@@ -421,7 +425,23 @@ export const VerticalPortalInspectorPanel: React.FC<VerticalPortalInspectorPanel
           </div>
         )}
 
-        {portal.type === 'elevator' && (
+        {portal.type === 'elevator' && (() => {
+          const updateElevatorConfig = (patch: Partial<ElevatorParameters>) => {
+            onUpdatePortal(portal.id, {
+              elevatorConfig: {
+                capacityKg: portal.elevatorConfig?.capacityKg ?? 450,
+                motorPowerKW: portal.elevatorConfig?.motorPowerKW ?? 5.5,
+                hasMachineRoomAbove: portal.elevatorConfig?.hasMachineRoomAbove ?? true,
+                doorType: portal.elevatorConfig?.doorType ?? 'telescopic',
+                doorSide: portal.elevatorConfig?.doorSide ?? 'south',
+                doorWidthM: portal.elevatorConfig?.doorWidthM ?? DEFAULT_ELEVATOR_DOOR_WIDTH_M,
+                ...patch
+              }
+            });
+          };
+          const currentDoorWidth = portal.elevatorConfig?.doorWidthM ?? DEFAULT_ELEVATOR_DOOR_WIDTH_M;
+
+          return (
           <div className="pt-2 border-t border-slate-200 space-y-2.5">
             <div className="grid grid-cols-2 gap-2">
               <div>
@@ -434,15 +454,7 @@ export const VerticalPortalInspectorPanel: React.FC<VerticalPortalInspectorPanel
                   onChange={(e) => {
                     const kw = parseFloat(e.target.value);
                     if (!isNaN(kw) && kw >= 0) {
-                      onUpdatePortal(portal.id, {
-                        elevatorConfig: {
-                          capacityKg: portal.elevatorConfig?.capacityKg ?? 450,
-                          motorPowerKW: kw,
-                          hasMachineRoomAbove: portal.elevatorConfig?.hasMachineRoomAbove ?? true,
-                          doorType: portal.elevatorConfig?.doorType ?? 'telescopic',
-                          doorSide: portal.elevatorConfig?.doorSide ?? 'south'
-                        }
-                      });
+                      updateElevatorConfig({ motorPowerKW: kw });
                     }
                   }}
                   className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-xl font-mono font-bold text-xs text-slate-900"
@@ -458,15 +470,7 @@ export const VerticalPortalInspectorPanel: React.FC<VerticalPortalInspectorPanel
                   onChange={(e) => {
                     const kg = parseInt(e.target.value, 10);
                     if (!isNaN(kg) && kg >= 100) {
-                      onUpdatePortal(portal.id, {
-                        elevatorConfig: {
-                          capacityKg: kg,
-                          motorPowerKW: portal.elevatorConfig?.motorPowerKW ?? 5.5,
-                          hasMachineRoomAbove: portal.elevatorConfig?.hasMachineRoomAbove ?? true,
-                          doorType: portal.elevatorConfig?.doorType ?? 'telescopic',
-                          doorSide: portal.elevatorConfig?.doorSide ?? 'south'
-                        }
-                      });
+                      updateElevatorConfig({ capacityKg: kg });
                     }
                   }}
                   className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-xl font-mono font-bold text-xs text-slate-900"
@@ -481,17 +485,7 @@ export const VerticalPortalInspectorPanel: React.FC<VerticalPortalInspectorPanel
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() =>
-                      onUpdatePortal(portal.id, {
-                        elevatorConfig: {
-                          capacityKg: portal.elevatorConfig?.capacityKg ?? 450,
-                          motorPowerKW: portal.elevatorConfig?.motorPowerKW ?? 5.5,
-                          hasMachineRoomAbove: portal.elevatorConfig?.hasMachineRoomAbove ?? true,
-                          doorType: opt.id,
-                          doorSide: portal.elevatorConfig?.doorSide ?? 'south'
-                        }
-                      })
-                    }
+                    onClick={() => updateElevatorConfig({ doorType: opt.id })}
                     className={`py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                       (portal.elevatorConfig?.doorType ?? 'telescopic') === opt.id
                         ? 'bg-indigo-600 text-white border-indigo-700'
@@ -505,23 +499,49 @@ export const VerticalPortalInspectorPanel: React.FC<VerticalPortalInspectorPanel
             </div>
 
             <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[10px] font-bold text-slate-600">ANCHO PUERTA (m)</label>
+                <input
+                  type="number"
+                  step="0.05"
+                  min={ELEVATOR_DOOR_MIN_WIDTH_M}
+                  max={2.0}
+                  value={currentDoorWidth}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    if (!isNaN(val) && val >= ELEVATOR_DOOR_MIN_WIDTH_M) {
+                      updateElevatorConfig({ doorWidthM: Number(val.toFixed(2)) });
+                    }
+                  }}
+                  className="w-20 px-2 py-0.5 bg-white border border-slate-300 rounded-lg font-mono font-bold text-xs text-right text-slate-900"
+                />
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                {ELEVATOR_DOOR_WIDTH_PRESETS.map((wVal) => (
+                  <button
+                    key={wVal}
+                    type="button"
+                    onClick={() => updateElevatorConfig({ doorWidthM: wVal })}
+                    className={`py-1 rounded-lg text-[11px] font-mono font-semibold border cursor-pointer ${
+                      Math.abs(currentDoorWidth - wVal) < 0.01
+                        ? 'bg-sky-600 text-white border-sky-700'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {wVal.toFixed(2)}m
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
               <label className="text-[10px] font-bold text-slate-600 block mb-1">LADO DE ACCESO</label>
               <div className="grid grid-cols-4 gap-1">
                 {PORTAL_SIDE_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() =>
-                      onUpdatePortal(portal.id, {
-                        elevatorConfig: {
-                          capacityKg: portal.elevatorConfig?.capacityKg ?? 450,
-                          motorPowerKW: portal.elevatorConfig?.motorPowerKW ?? 5.5,
-                          hasMachineRoomAbove: portal.elevatorConfig?.hasMachineRoomAbove ?? true,
-                          doorType: portal.elevatorConfig?.doorType ?? 'telescopic',
-                          doorSide: opt.id
-                        }
-                      })
-                    }
+                    onClick={() => updateElevatorConfig({ doorSide: opt.id })}
                     className={`py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                       (portal.elevatorConfig?.doorSide ?? 'south') === opt.id
                         ? 'bg-slate-900 text-white border-slate-900'
@@ -538,23 +558,14 @@ export const VerticalPortalInspectorPanel: React.FC<VerticalPortalInspectorPanel
               <input
                 type="checkbox"
                 checked={portal.elevatorConfig?.hasMachineRoomAbove ?? true}
-                onChange={(e) =>
-                  onUpdatePortal(portal.id, {
-                    elevatorConfig: {
-                      capacityKg: portal.elevatorConfig?.capacityKg ?? 450,
-                      motorPowerKW: portal.elevatorConfig?.motorPowerKW ?? 5.5,
-                      hasMachineRoomAbove: e.target.checked,
-                      doorType: portal.elevatorConfig?.doorType ?? 'telescopic',
-                      doorSide: portal.elevatorConfig?.doorSide ?? 'south'
-                    }
-                  })
-                }
+                onChange={(e) => updateElevatorConfig({ hasMachineRoomAbove: e.target.checked })}
                 className="w-3.5 h-3.5 rounded text-indigo-600"
               />
               <span>Sala de máquinas superior</span>
             </label>
           </div>
-        )}
+          );
+        })()}
 
         {portal.type === 'shaft' && (
           <div className="pt-2 border-t border-slate-200 space-y-2">

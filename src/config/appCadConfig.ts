@@ -311,7 +311,10 @@ export const CAD_VERTICAL_PORTAL_STYLES = {
     stroke: '#1e293b',
     strokeSelected: '#4f46e5',
     crossStroke: '#64748b',
+    doorCutFill: '#ffffff',
     doorStroke: '#0284c7',
+    doorArcStroke: '#38bdf8',
+    labelBadgeFill: '#ffffff',
     labelFill: '#0f172a'
   },
   shaft: {
