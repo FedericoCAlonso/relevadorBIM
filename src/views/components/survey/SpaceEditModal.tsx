@@ -15,6 +15,7 @@ import { confirmAction } from '../../../viewmodels/useDialogStore';
 import {
   ROOM_NAME_SUGGESTIONS,
   STANDARD_CEILING_HEIGHT_PRESETS,
+  STANDARD_FLOOR_ELEVATION_PRESETS,
   STANDARD_OVERHANG_DEPTH_PRESETS,
   SPACE_COVER_TYPE_OPTIONS,
   SPACE_SCOPE_OPTIONS,
@@ -533,6 +534,57 @@ export const SpaceEditModal: React.FC<SpaceEditModalProps> = ({
                   {hp.toFixed(2)}m
                 </button>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* 2b. Nivel de Piso Terminado (desnivel relativo respecto a la planta) */}
+        {resolvedCoverType !== 'vacio' && (
+          <div className="space-y-2 pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <Ruler size={15} className="text-indigo-600" />
+                <label className="text-xs font-bold text-slate-700">
+                  NIVEL DE PISO (NPT relativo)
+                </label>
+              </div>
+              <div className="flex items-center gap-1">
+                <input
+                  type="number"
+                  step="0.05"
+                  min="-2.0"
+                  max="2.0"
+                  value={Number((space.floorElevation ?? 0).toFixed(2))}
+                  onChange={(e) => {
+                    const parsed = parseFloat(e.target.value);
+                    if (!Number.isNaN(parsed)) {
+                      updateSpace(space.id, { floorElevation: Number(parsed.toFixed(2)) });
+                    }
+                  }}
+                  className="w-20 px-2.5 py-1 bg-slate-50 border border-slate-300 rounded-lg font-mono font-bold text-sm text-center focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                />
+                <span className="font-mono text-xs text-slate-500 font-bold">m</span>
+              </div>
+            </div>
+
+            <div className="flex gap-1 justify-end flex-wrap">
+              {STANDARD_FLOOR_ELEVATION_PRESETS.map((npt) => {
+                const label = `${npt > 0 ? '+' : ''}${npt.toFixed(2)}m`;
+                return (
+                  <button
+                    key={npt}
+                    type="button"
+                    onClick={() => updateSpace(space.id, { floorElevation: npt })}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-mono font-semibold border transition-all cursor-pointer ${
+                      Math.abs((space.floorElevation ?? 0) - npt) < 0.005
+                        ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 active:scale-95'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

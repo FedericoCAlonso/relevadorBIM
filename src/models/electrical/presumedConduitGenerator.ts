@@ -22,6 +22,8 @@ import type {
   ConduitMaterial,
   ConduitRoutingMode,
   ConduitRoutingPlane,
+  ConduitVerificationStatus,
+  ConductorLine,
   ElectricalElement,
   Panel
 } from './ElectricalModel';
@@ -39,6 +41,12 @@ export interface GeneratePresumedConduitsParams {
   project: BuildingProject;
   levelId?: string;
   circuitId?: string;
+  /** Subconjunto explícito de bocas a conectar (ej. selección múltiple en lote). */
+  targetElementIds?: ReadonlyArray<string>;
+  /** Estado de certeza aplicado a los tramos generados (default: 'presumed'). */
+  verificationStatus?: ConduitVerificationStatus;
+  /** Si debe incluir el tablero distribuidor del circuito como nodo raíz (default: true). */
+  connectToPanel?: boolean;
   defaultMaterial?: ConduitMaterial;
   defaultDiameterMM?: number;
   defaultRoutingMode?: ConduitRoutingMode;
@@ -48,12 +56,16 @@ export interface GeneratePresumedConduitsParams {
 
 export interface PresumedConduitGenerationResult {
   newConduits: Conduit[];
+  /** Tramos ya existentes del circuito que recibieron conductores de retorno propagados. */
+  updatedExistingConduits: Conduit[];
   connectedNodeIds: string[];
   skippedAlreadyConnectedCount: number;
+  propagatedReturnsCount: number;
 }
 
 const SAME_SPACE_WEIGHT_FACTOR = 0.75;
 const CEILING_TO_SWITCH_BONUS_FACTOR = 0.72;
+const SHARED_RETURN_REF_BONUS_FACTOR = 0.45;
 const CROSS_SPACE_PENALTY_M = 0.8;
 
 function isSwitchSymbol(symbolId?: string): boolean {
@@ -61,9 +73,34 @@ function isSwitchSymbol(symbolId?: string): boolean {
   return symbolId.includes('interruptor') || symbolId.includes('llave');
 }
 
+function isCombinationSwitchSymbol(symbolId?: string): boolean {
+  if (!symbolId) return false;
+  return symbolId.includes('combinacion');
+}
+
 function isCeilingLightSymbol(symbolId?: string): boolean {
   if (!symbolId) return false;
   return symbolId.includes('techo') || symbolId.includes('ventilador');
+}
+
+/**
+ * Parsea la referencia de efecto / retorno de una boca o llave (ej: "a", "a, b", "a/b")
+ * devolviendo los códigos normalizados en minúscula sin duplicados.
+ */
+export function parseReturnRefs(returnRef?: string): string[] {
+  if (!returnRef) return [];
+  const tokens = returnRef
+    .split(/[,;/+\s]+/)
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
+  return Array.from(new Set(tokens));
+}
+
+function shareReturnRef(a: RoutableElectricalNode, b: RoutableElectricalNode): boolean {
+  const aRef = 'returnRef' in a ? parseReturnRefs((a as ElectricalElement).returnRef) : [];
+  const bRef = 'returnRef' in b ? parseReturnRefs((b as ElectricalElement).returnRef) : [];
+  if (aRef.length === 0 || bRef.length === 0) return false;
+  return aRef.some((ref) => bRef.includes(ref));
 }
 
 function isValidTargetElement(el: ElectricalElement, levelId: string): boolean {
@@ -97,12 +134,24 @@ function computeEdgeWeight(
 
   const aSym = 'symbolId' in a ? (a as ElectricalElement).symbolId : undefined;
   const bSym = 'symbolId' in b ? (b as ElectricalElement).symbolId : undefined;
+  const aIsSwitch = isSwitchSymbol(aSym);
+  const bIsSwitch = isSwitchSymbol(bSym);
+
   if (
     sameSpace &&
-    ((isCeilingLightSymbol(aSym) && isSwitchSymbol(bSym)) ||
-      (isCeilingLightSymbol(bSym) && isSwitchSymbol(aSym)))
+    ((isCeilingLightSymbol(aSym) && bIsSwitch) ||
+      (isCeilingLightSymbol(bSym) && aIsSwitch))
   ) {
     dist *= CEILING_TO_SWITCH_BONUS_FACTOR;
+  }
+
+  // Fuerte prioridad para vincular directamente un interruptor de efecto con su luminaria
+  // o dos llaves de combinación con el mismo código de efecto (returnRef).
+  if (
+    (aIsSwitch !== bIsSwitch || (isCombinationSwitchSymbol(aSym) && isCombinationSwitchSymbol(bSym))) &&
+    shareReturnRef(a, b)
+  ) {
+    dist *= SHARED_RETURN_REF_BONUS_FACTOR;
   }
 
   return dist;
@@ -181,8 +230,223 @@ class DisjointSet {
 }
 
 /**
- * Genera canalizaciones presuntas para conectar las bocas desconectadas del nivel
- * (o de un circuito específico), respetando todos los tramos existentes (verificados o ya presentes).
+ * Busca el camino más corto de IDs de cañerías entre dos nodos en un grafo de conductos.
+ */
+function findShortestConduitPath(
+  startNodeId: string,
+  endNodeId: string,
+  adjacency: Map<string, Array<{ nextNodeId: string; conduitId: string }>>
+): string[] | null {
+  if (startNodeId === endNodeId) return [];
+  const visited = new Set<string>([startNodeId]);
+  const queue: Array<{ nodeId: string; path: string[] }> = [{ nodeId: startNodeId, path: [] }];
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    const neighbors = adjacency.get(current.nodeId) || [];
+    for (const edge of neighbors) {
+      if (visited.has(edge.nextNodeId)) continue;
+      const nextPath = [...current.path, edge.conduitId];
+      if (edge.nextNodeId === endNodeId) {
+        return nextPath;
+      }
+      visited.add(edge.nextNodeId);
+      queue.push({ nodeId: edge.nextNodeId, path: nextPath });
+    }
+  }
+  return null;
+}
+
+function insertReturnConductorIfMissing(
+  conductors: ReadonlyArray<ConductorLine>,
+  reference: string,
+  sectionMM2: number,
+  circuitId: string | undefined
+): { nextConductors: ConductorLine[]; added: boolean } {
+  const normRef = reference.trim().toLowerCase();
+  const alreadyPresent = conductors.some(
+    (c) =>
+      c.role === 'retorno' &&
+      (c.reference || '').trim().toLowerCase() === normRef &&
+      (!circuitId || !c.circuitId || c.circuitId === circuitId)
+  );
+  if (alreadyPresent) {
+    return { nextConductors: [...conductors], added: false };
+  }
+
+  const next = [...conductors];
+  const newReturn: ConductorLine = {
+    role: 'retorno',
+    sectionMM2,
+    color: AEA_CONDUCTOR_COLORS.retorno,
+    reference,
+    ...(circuitId ? { circuitId } : {})
+  };
+
+  // Insertar antes del conductor de protección PE si existe para mantener orden técnico AEA
+  const peIndex = next.findIndex((c) => c.role === 'pe');
+  if (peIndex >= 0) {
+    next.splice(peIndex, 0, newReturn);
+  } else {
+    next.push(newReturn);
+  }
+  return { nextConductors: next, added: true };
+}
+
+/**
+ * Propaga automáticamente los conductores de retorno de efecto (y puentes de combinación)
+ * a lo largo de todos los tramos de cañería que conectan cada interruptor con las bocas
+ * que comparten el mismo código `returnRef` dentro del mismo circuito.
+ */
+export function propagateSwitchReturnsOnConduits(params: {
+  conduits: ReadonlyArray<Conduit>;
+  elements: ReadonlyArray<ElectricalElement>;
+  circuits: ReadonlyArray<Circuit>;
+  levelId?: string;
+  circuitId?: string | null;
+}): {
+  updatedConduits: Conduit[];
+  modifiedConduitIds: Set<string>;
+  addedReturnsCount: number;
+} {
+  const { conduits, elements, circuits, levelId, circuitId } = params;
+  const circuitsMap = new Map(circuits.map((c) => [c.id, c]));
+
+  const scopedElements = elements.filter((el) => {
+    if (levelId && el.levelId !== levelId) return false;
+    if (circuitId && el.circuitId !== circuitId) return false;
+    return parseReturnRefs(el.returnRef).length > 0;
+  });
+
+  if (scopedElements.length < 2) {
+    return {
+      updatedConduits: [...conduits],
+      modifiedConduitIds: new Set(),
+      addedReturnsCount: 0
+    };
+  }
+
+  const conduitsById = new Map<string, Conduit>(
+    conduits.map((c) => [c.id, { ...c, conductors: [...c.conductors] }])
+  );
+  const modifiedConduitIds = new Set<string>();
+  let addedReturnsCount = 0;
+
+  // Agrupar por circuito para propagar retornos solo dentro de la misma red de circuito
+  const UNASSIGNED = '__UNASSIGNED__';
+  const elementsByCircuit = new Map<string, ElectricalElement[]>();
+  for (const el of scopedElements) {
+    const key = el.circuitId || UNASSIGNED;
+    const list = elementsByCircuit.get(key) || [];
+    list.push(el);
+    elementsByCircuit.set(key, list);
+  }
+
+  for (const [cKey, groupEls] of elementsByCircuit.entries()) {
+    const groupCircuitId = cKey === UNASSIGNED ? undefined : cKey;
+    const circuit = groupCircuitId ? circuitsMap.get(groupCircuitId) : undefined;
+    const wireSec = circuit?.wireSectionBaseMM2 || 1.5;
+
+    // Grafo de adyacencia de cañerías del circuito en el nivel
+    const adjacency = new Map<string, Array<{ nextNodeId: string; conduitId: string }>>();
+    for (const c of conduitsById.values()) {
+      if (levelId && c.fromLevelId !== levelId && c.toLevelId !== levelId) continue;
+      if (groupCircuitId) {
+        const carriesCircuit =
+          c.circuitId === groupCircuitId || Boolean(c.circuitIds?.includes(groupCircuitId));
+        if (!carriesCircuit) continue;
+      }
+      const fromList = adjacency.get(c.fromElementId) || [];
+      fromList.push({ nextNodeId: c.toElementId, conduitId: c.id });
+      adjacency.set(c.fromElementId, fromList);
+
+      const toList = adjacency.get(c.toElementId) || [];
+      toList.push({ nextNodeId: c.fromElementId, conduitId: c.id });
+      adjacency.set(c.toElementId, toList);
+    }
+
+    const switches = groupEls.filter((el) => isSwitchSymbol(el.symbolId));
+    const loads = groupEls.filter((el) => !isSwitchSymbol(el.symbolId));
+
+    // 1. Propagación llave de efecto -> luminaria/carga con el mismo código returnRef
+    for (const sw of switches) {
+      const swRefs = parseReturnRefs(sw.returnRef);
+      for (const load of loads) {
+        const loadRefs = parseReturnRefs(load.returnRef);
+        const sharedRefs = swRefs.filter((r) => loadRefs.includes(r));
+        if (sharedRefs.length === 0) continue;
+
+        const path = findShortestConduitPath(sw.id, load.id, adjacency);
+        if (!path || path.length === 0) continue;
+
+        for (const conduitId of path) {
+          const cond = conduitsById.get(conduitId);
+          if (!cond) continue;
+          for (const ref of sharedRefs) {
+            const { nextConductors, added } = insertReturnConductorIfMissing(
+              cond.conductors,
+              ref,
+              wireSec,
+              groupCircuitId
+            );
+            if (added) {
+              cond.conductors = nextConductors;
+              modifiedConduitIds.add(conduitId);
+              addedReturnsCount += 1;
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Propagación de puentes entre pares de llaves de combinación con el mismo código returnRef
+    const comboSwitches = switches.filter((sw) => isCombinationSwitchSymbol(sw.symbolId));
+    for (let i = 0; i < comboSwitches.length; i++) {
+      for (let j = i + 1; j < comboSwitches.length; j++) {
+        const swA = comboSwitches[i];
+        const swB = comboSwitches[j];
+        const refsA = parseReturnRefs(swA.returnRef);
+        const refsB = parseReturnRefs(swB.returnRef);
+        const sharedRefs = refsA.filter((r) => refsB.includes(r));
+        if (sharedRefs.length === 0) continue;
+
+        const path = findShortestConduitPath(swA.id, swB.id, adjacency);
+        if (!path || path.length === 0) continue;
+
+        for (const conduitId of path) {
+          const cond = conduitsById.get(conduitId);
+          if (!cond) continue;
+          for (const ref of sharedRefs) {
+            for (const travelerRef of [`${ref}1`, `${ref}2`]) {
+              const { nextConductors, added } = insertReturnConductorIfMissing(
+                cond.conductors,
+                travelerRef,
+                wireSec,
+                groupCircuitId
+              );
+              if (added) {
+                cond.conductors = nextConductors;
+                modifiedConduitIds.add(conduitId);
+                addedReturnsCount += 1;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    updatedConduits: conduits.map((c) => conduitsById.get(c.id) ?? c),
+    modifiedConduitIds,
+    addedReturnsCount
+  };
+}
+
+/**
+ * Genera canalizaciones presuntas (o verificadas si se indica) para conectar las bocas
+ * desconectadas del nivel (o de un circuito / subconjunto seleccionado), respetando
+ * todos los tramos existentes y propagando retornos de efecto entre llaves y luminarias.
  */
 export function generatePresumedConduits(
   params: GeneratePresumedConduitsParams
@@ -191,6 +455,9 @@ export function generatePresumedConduits(
     project,
     levelId = project.activeLevelId,
     circuitId,
+    targetElementIds,
+    verificationStatus = 'presumed',
+    connectToPanel = true,
     defaultMaterial = DEFAULT_CONDUIT_MATERIAL,
     defaultDiameterMM = DEFAULT_CONDUIT_DIAMETER_MM,
     defaultRoutingMode = 'orthogonal',
@@ -198,14 +465,23 @@ export function generatePresumedConduits(
     idPrefix = `cond-pres-${Date.now().toString(36)}`
   } = params;
 
+  const targetIdSet = targetElementIds ? new Set(targetElementIds) : null;
+
   const levelElements = project.electricalElements.filter((el) => {
     if (!isValidTargetElement(el, levelId)) return false;
     if (circuitId && el.circuitId !== circuitId) return false;
+    if (targetIdSet && !targetIdSet.has(el.id)) return false;
     return true;
   });
 
   if (levelElements.length === 0) {
-    return { newConduits: [], connectedNodeIds: [], skippedAlreadyConnectedCount: 0 };
+    return {
+      newConduits: [],
+      updatedExistingConduits: [],
+      connectedNodeIds: [],
+      skippedAlreadyConnectedCount: 0,
+      propagatedReturnsCount: 0
+    };
   }
 
   const levelPanels = (project.panels || []).filter(
@@ -238,7 +514,7 @@ export function generatePresumedConduits(
     existingAdj.union(c.fromElementId, c.toElementId);
   }
 
-  const newConduits: Conduit[] = [];
+  const rawNewConduits: Conduit[] = [];
   const connectedNodeIds = new Set<string>();
   let skippedAlreadyConnectedCount = 0;
   let seqIndex = 0;
@@ -246,12 +522,14 @@ export function generatePresumedConduits(
   for (const [groupKey, groupElements] of groups.entries()) {
     const resolvedCircuitId = groupKey === UNASSIGNED_KEY ? null : groupKey;
     const circuit = resolvedCircuitId ? circuitsMap.get(resolvedCircuitId) : undefined;
-    const anchorPanel = resolveAnchorPanelForGroup(
-      circuit,
-      levelPanels,
-      project.panels || [],
-      groupElements
-    );
+    const anchorPanel = connectToPanel
+      ? resolveAnchorPanelForGroup(
+          circuit,
+          levelPanels,
+          project.panels || [],
+          groupElements
+        )
+      : null;
 
     const nodes: RoutableElectricalNode[] = anchorPanel
       ? [anchorPanel, ...groupElements]
@@ -338,7 +616,7 @@ export function generatePresumedConduits(
         isVerticalRiser: false,
         routingMode: defaultRoutingMode,
         routingPlane,
-        verificationStatus: 'presumed',
+        verificationStatus,
         conductors: []
       };
 
@@ -358,7 +636,7 @@ export function generatePresumedConduits(
               { role: 'pe' as const, sectionMM2: wireSec, color: AEA_CONDUCTOR_COLORS.pe }
             ];
 
-      newConduits.push({
+      rawNewConduits.push({
         ...baseConduit,
         conductors
       });
@@ -368,10 +646,28 @@ export function generatePresumedConduits(
     }
   }
 
+  // Propagar retornos de efecto (returnRef) a lo largo de la red de cañerías del circuito
+  const combinedConduits = [...project.conduits, ...rawNewConduits];
+  const propagated = propagateSwitchReturnsOnConduits({
+    conduits: combinedConduits,
+    elements: project.electricalElements,
+    circuits: project.circuits || [],
+    levelId,
+    circuitId
+  });
+
+  const existingCount = project.conduits.length;
+  const updatedExistingConduits = propagated.updatedConduits
+    .slice(0, existingCount)
+    .filter((c) => propagated.modifiedConduitIds.has(c.id));
+  const newConduits = propagated.updatedConduits.slice(existingCount);
+
   return {
     newConduits,
+    updatedExistingConduits,
     connectedNodeIds: Array.from(connectedNodeIds),
-    skippedAlreadyConnectedCount
+    skippedAlreadyConnectedCount,
+    propagatedReturnsCount: propagated.addedReturnsCount
   };
 }
 

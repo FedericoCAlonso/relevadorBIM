@@ -11,8 +11,10 @@
 import React, { useState, useMemo } from 'react';
 import { DEFAULT_CONDUIT_MATERIAL } from '../../../config';
 import { useProjectStore } from '../../../viewmodels/useProjectStore';
+import { useElectricalSequenceStore } from '../../../viewmodels/useElectricalViewModel';
 import { confirmAction } from '../../../viewmodels/useDialogStore';
 import { getSizesForConduitType, CONDUIT_VERIFICATION_OPTIONS } from '../../../models/electrical/electricalStandards';
+import { parseReturnRefs } from '../../../models/electrical/presumedConduitGenerator';
 import type { ConduitMaterial, ConduitVerificationStatus } from '../../../models/electrical/ElectricalModel';
 import {
   Layers,
@@ -40,6 +42,7 @@ export const BulkEditPanel: React.FC<BulkEditPanelProps> = ({ onDeselectAll }) =
     batchDeleteWalls,
     batchUpdateConduits,
     batchUpdateElectricalElements,
+    batchAssignCircuitAndGenerateConduits,
     batchDeriveConduitConductors,
     deleteConduit,
     deleteElectricalElement,
@@ -51,6 +54,10 @@ export const BulkEditPanel: React.FC<BulkEditPanelProps> = ({ onDeselectAll }) =
   } = useProjectStore();
 
   const [notification, setNotification] = useState<string | null>(null);
+  const [autoWireCircuitId, setAutoWireCircuitId] = useState<string>('');
+  const [autoWireVerification, setAutoWireVerification] =
+    useState<ConduitVerificationStatus>('presumed');
+  const [autoWireConnectPanel, setAutoWireConnectPanel] = useState<boolean>(true);
 
   const showFeedback = (msg: string) => {
     setNotification(msg);
@@ -66,6 +73,52 @@ export const BulkEditPanel: React.FC<BulkEditPanelProps> = ({ onDeselectAll }) =
     () => selectedEntities.filter((e) => e.type === 'electrical_element').map((e) => e.id),
     [selectedEntities]
   );
+
+  const selectedElements = useMemo(
+    () => project.electricalElements.filter((el) => selectedElementIds.includes(el.id)),
+    [project.electricalElements, selectedElementIds]
+  );
+
+  const detectedReturnRefs = useMemo(() => {
+    const refs = new Set<string>();
+    for (const el of selectedElements) {
+      for (const token of parseReturnRefs(el.returnRef)) {
+        refs.add(token);
+      }
+    }
+    return Array.from(refs).sort();
+  }, [selectedElements]);
+
+  const effectiveAutoWireCircuitId =
+    autoWireCircuitId && project.circuits.some((c) => c.id === autoWireCircuitId)
+      ? autoWireCircuitId
+      : selectedElements.find((el) => el.circuitId)?.circuitId ||
+        project.circuits[0]?.id ||
+        '';
+
+  const handleBatchAssignAndAutoWire = () => {
+    if (!effectiveAutoWireCircuitId || selectedElementIds.length < 2) return;
+    const seq = useElectricalSequenceStore.getState();
+    const { createdConduitsCount, propagatedReturnsCount } = batchAssignCircuitAndGenerateConduits({
+      elementIds: selectedElementIds,
+      circuitId: effectiveAutoWireCircuitId,
+      verificationStatus: autoWireVerification,
+      connectToPanel: autoWireConnectPanel,
+      defaultMaterial: seq.sequenceConduitMaterial,
+      defaultDiameterMM: seq.sequenceConduitDiameterMM,
+      defaultRoutingMode: seq.sequenceRoutingMode,
+      defaultRoutingPlane: seq.sequenceRoutingPlane
+    });
+    const returnsSuffix =
+      propagatedReturnsCount > 0
+        ? ` · ${propagatedReturnsCount} retorno${propagatedReturnsCount === 1 ? '' : 's'} propagado${propagatedReturnsCount === 1 ? '' : 's'}`
+        : '';
+    showFeedback(
+      createdConduitsCount > 0
+        ? `Circuito asignado · ${createdConduitsCount} caño${createdConduitsCount === 1 ? '' : 's'} creado${createdConduitsCount === 1 ? '' : 's'}${returnsSuffix}.`
+        : `Circuito asignado a ${selectedElementIds.length} bocas${returnsSuffix}.`
+    );
+  };
 
   const selectedWalls = useMemo(
     () => project.walls.filter((w) => selectedEntities.some((se) => se.type === 'wall' && se.id === w.id)),
@@ -298,6 +351,77 @@ export const BulkEditPanel: React.FC<BulkEditPanelProps> = ({ onDeselectAll }) =
           ))}
         </select>
       </div>
+
+      {/* ASIGNACIÓN + TRAZADO AUTOMÁTICO DE CAÑERÍA Y RETORNOS */}
+      {selectedElementIds.length >= 2 && project.circuits.length > 0 && (
+        <div className="p-2.5 bg-white rounded-xl border border-indigo-200 shadow-xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-slate-800 text-[11px] flex items-center gap-1">
+              <Sparkles size={13} className="text-indigo-600" />
+              Asignar Circuito y Trazar Cañería
+            </span>
+            <span className="text-[10px] font-mono text-slate-500">
+              {selectedElementIds.length} bocas
+            </span>
+          </div>
+
+          <select
+            value={effectiveAutoWireCircuitId}
+            onChange={(e) => setAutoWireCircuitId(e.target.value)}
+            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-medium text-slate-800 text-xs focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+          >
+            {project.circuits.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.wireSectionBaseMM2} mm² + PE)
+              </option>
+            ))}
+          </select>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            {CONDUIT_VERIFICATION_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setAutoWireVerification(opt.id)}
+                className={`py-1 px-2 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                  autoWireVerification === opt.id
+                    ? opt.id === 'verified'
+                      ? 'bg-emerald-600 text-white border-emerald-700'
+                      : 'bg-violet-600 text-white border-violet-700'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <label className="flex items-center gap-2 text-[11px] text-slate-700 font-medium cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={autoWireConnectPanel}
+              onChange={(e) => setAutoWireConnectPanel(e.target.checked)}
+              className="w-3.5 h-3.5 rounded text-indigo-600"
+            />
+            <span>Vincular al tablero del circuito</span>
+          </label>
+
+          {detectedReturnRefs.length > 0 && (
+            <div className="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-medium">
+              Efectos detectados (<span className="font-mono font-bold">{detectedReturnRefs.join(', ')}</span>): se propagarán los retornos en los tramos.
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleBatchAssignAndAutoWire}
+            className="w-full flex items-center justify-center gap-1.5 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white rounded-xl font-bold shadow-xs transition-all cursor-pointer text-xs"
+          >
+            <Cable size={14} />
+            <span>Asignar Circuito y Generar Cañería</span>
+          </button>
+        </div>
+      )}
 
       {/* EDICIÓN MASIVA DE CAÑERÍAS */}
       {selectedConduitIds.length > 0 && (

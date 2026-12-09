@@ -117,7 +117,20 @@ export const ROOM_NAME_SUGGESTIONS: readonly string[] = [
 
 export const STANDARD_CEILING_HEIGHT_PRESETS: readonly number[] = [2.40, 2.60, 2.70, 2.80, 3.00];
 
+export const STANDARD_FLOOR_ELEVATION_PRESETS: readonly number[] = [-0.20, -0.10, -0.05, 0.00, 0.15, 0.30];
+
 export const STANDARD_OVERHANG_DEPTH_PRESETS: readonly number[] = [1.00, 1.50, 2.00, 2.50];
+
+/**
+ * Formatea la cota relativa de Nivel de Piso Terminado (NPT) respecto al nivel de planta.
+ * Retorna null cuando el piso está al nivel nominal de la planta (±0.00 m).
+ */
+export function formatFloorElevationTag(floorElevation?: number): string | null {
+  const val = floorElevation ?? 0;
+  if (Math.abs(val) < 0.005) return null;
+  const sign = val > 0 ? '+' : '';
+  return `NPT ${sign}${val.toFixed(2)}m`;
+}
 
 export { SPACE_COVER_TYPE_OPTIONS, SPACE_SCOPE_OPTIONS, EXTERIOR_ZONE_PRESETS };
 export type { SpaceCoverTypeOption, SpaceScopeOption, ExteriorZonePreset };

@@ -43,6 +43,10 @@ export function getConduitLengthBreakdown(params: {
   routingPlane?: ConduitRoutingPlane;
   ceilingHeightM?: number;
   undergroundDepthM?: number;
+  /** Desnivel de piso terminado del ambiente origen respecto a la planta (m). */
+  fromFloorElevationM?: number;
+  /** Desnivel de piso terminado del ambiente destino respecto a la planta (m). */
+  toFloorElevationM?: number;
   waypoints?: ConduitWaypoint[];
   elevationRoute?: ConduitElevationRoute;
   additionalLengthM?: number;
@@ -55,6 +59,8 @@ export function getConduitLengthBreakdown(params: {
     routingPlane = 'wall',
     ceilingHeightM = ARCHITECTURAL_SPACE_CONFIG.DEFAULT_CEILING_HEIGHT_M,
     undergroundDepthM = DEFAULT_UNDERGROUND_DEPTH_M,
+    fromFloorElevationM = 0,
+    toFloorElevationM = 0,
     waypoints = [],
     elevationRoute,
     additionalLengthM = 0
@@ -90,15 +96,24 @@ export function getConduitLengthBreakdown(params: {
     }
 
     // 2. Desniveles verticales locales (subidas y bajadas por pared / zanja subterránea)
+    // Contempla el desnivel de piso terminado (NPT) propio de cada ambiente cuando difieren
+    const fromAbsZ = fromElement.heightZ + fromFloorElevationM;
+    const toAbsZ = toElement.heightZ + toFloorElevationM;
+    const floorStepM = Math.abs(toFloorElevationM - fromFloorElevationM);
+
     if (routingPlane === 'ceiling_slab') {
-      const subidaOrigen = Math.max(0, ceilingHeightM - fromElement.heightZ);
-      const bajadaDestino = Math.max(0, ceilingHeightM - toElement.heightZ);
+      const slabZ = Math.max(ceilingHeightM, fromAbsZ, toAbsZ);
+      const subidaOrigen = Math.max(0, slabZ - fromAbsZ);
+      const bajadaDestino = Math.max(0, slabZ - toAbsZ);
       dzLocal = subidaOrigen + bajadaDestino;
     } else if (routingPlane === 'floor_slab') {
-      dzLocal = Math.max(0, fromElement.heightZ) + Math.max(0, toElement.heightZ);
+      dzLocal = Math.max(0, fromElement.heightZ) + Math.max(0, toElement.heightZ) + floorStepM;
     } else if (routingPlane === 'underground') {
       const trenchDepth = Math.max(0, undergroundDepthM);
-      dzLocal = (Math.max(0, fromElement.heightZ) + trenchDepth) + (Math.max(0, toElement.heightZ) + trenchDepth);
+      dzLocal =
+        (Math.max(0, fromElement.heightZ) + trenchDepth) +
+        (Math.max(0, toElement.heightZ) + trenchDepth) +
+        floorStepM;
     } else {
       const sameWall =
         Boolean(fromElement.wallId) &&
@@ -106,10 +121,10 @@ export function getConduitLengthBreakdown(params: {
         fromElement.levelId === toElement.levelId;
       const distPlanta = Math.hypot(toElement.x - fromElement.x, toElement.y - fromElement.y);
       if (sameWall && distPlanta > 0.30) {
-        const zBridge = Math.max(fromElement.heightZ, toElement.heightZ, ceilingHeightM - 0.20);
-        dzLocal = Math.max(0, zBridge - fromElement.heightZ) + Math.max(0, zBridge - toElement.heightZ);
+        const zBridge = Math.max(fromAbsZ, toAbsZ, ceilingHeightM - 0.20);
+        dzLocal = Math.max(0, zBridge - fromAbsZ) + Math.max(0, zBridge - toAbsZ);
       } else {
-        dzLocal = Math.abs(toElement.heightZ - fromElement.heightZ);
+        dzLocal = Math.abs(toAbsZ - fromAbsZ);
       }
     }
 
@@ -157,6 +172,8 @@ export function calculateConduitRealLength(params: {
   routingPlane?: ConduitRoutingPlane;
   ceilingHeightM?: number;
   undergroundDepthM?: number;
+  fromFloorElevationM?: number;
+  toFloorElevationM?: number;
   waypoints?: ConduitWaypoint[];
   elevationRoute?: ConduitElevationRoute;
   additionalLengthM?: number;
@@ -207,7 +224,7 @@ export function resolveConduitEffectiveLengthM(params: {
   fromElement: SpatialElectricalNode | null | undefined;
   toElement: SpatialElectricalNode | null | undefined;
   levelsMap: Map<string, Level>;
-  spaces?: Array<{ id: string; ceilingHeight?: number }>;
+  spaces?: Array<{ id: string; ceilingHeight?: number; floorElevation?: number }>;
   ceilingHeightM?: number;
   isOrthogonalRouting?: boolean;
 }): number {
@@ -234,6 +251,11 @@ export function resolveConduitEffectiveLengthM(params: {
       ? ceilingHeightM
       : resolveConduitCeilingHeightM({ fromElement, toElement, levelsMap, spaces });
 
+  const fromFloorElevationM =
+    spaces?.find((s) => s.id === fromElement.spaceId)?.floorElevation ?? 0;
+  const toFloorElevationM =
+    spaces?.find((s) => s.id === toElement.spaceId)?.floorElevation ?? 0;
+
   return calculateConduitRealLength({
     fromElement,
     toElement,
@@ -242,6 +264,8 @@ export function resolveConduitEffectiveLengthM(params: {
     routingPlane: conduit.routingPlane,
     ceilingHeightM: resolvedCeiling,
     undergroundDepthM: conduit.undergroundDepthM,
+    fromFloorElevationM,
+    toFloorElevationM,
     waypoints: conduit.waypoints,
     elevationRoute: conduit.elevationRoute,
     additionalLengthM: conduit.additionalLengthM

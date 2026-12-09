@@ -21,7 +21,10 @@ import {
   Crosshair,
   Lock,
   Unlock,
-  Scissors
+  Scissors,
+  Spline,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import {
   ARCHITECTURAL_WALL_CONFIG,
@@ -33,6 +36,14 @@ import {
 } from '../../../../config';
 import type { Wall, WallVertex, WallJustification } from '../../../../models/architecture/Wall';
 import { getWallLength } from '../../../../models/architecture/Wall';
+import {
+  CHAMFER_SIZE_PRESETS_M,
+  WALL_CURVE_SAGITTA_PRESETS_M,
+  WALL_CURVE_SEGMENTS_OPTIONS,
+  DEFAULT_WALL_CURVE_SEGMENTS,
+  getChamferableCornerInfo,
+  sampleQuadraticBezierWallPoints
+} from '../../../../models/architecture/WallGeometryTransformEngine';
 import type { Opening, OpeningType, OpeningSwing } from '../../../../models/architecture/Opening';
 import { useWallElevationStore } from '../../../../viewmodels/useWallElevationViewModel';
 import { useRelativeReferenceStore } from '../../../../viewmodels/useRelativeReferenceStore';
@@ -72,6 +83,8 @@ export interface WallInspectorPanelProps {
     branchLengthM: number;
     side: 'left' | 'right';
   }) => void;
+  onChamferCornerVertex?: (vertexId: string, chamferDistanceM: number) => string | null;
+  onCurveWallBySagitta?: (wallId: string, sagittaM: number, segments?: number) => string[];
 }
 
 export const WallInspectorPanel: React.FC<WallInspectorPanelProps> = React.memo(
@@ -92,7 +105,9 @@ export const WallInspectorPanel: React.FC<WallInspectorPanelProps> = React.memo(
     onDetachWallEndpoint,
     onAddOpeningReferenced,
     onDeleteOpening,
-    onAddBranchWallFromOffset
+    onAddBranchWallFromOffset,
+    onChamferCornerVertex,
+    onCurveWallBySagitta
   }) => {
     const [openingOffset, setOpeningOffset] = useState(
       ARCHITECTURAL_OPENING_CONFIG.DEFAULT_OFFSET_M.toFixed(2)
@@ -111,6 +126,12 @@ export const WallInspectorPanel: React.FC<WallInspectorPanelProps> = React.memo(
       ARCHITECTURAL_WALL_CONFIG.TEE_DEFAULT_LENGTH_M.toFixed(2)
     );
     const [teeSide, setTeeSide] = useState<'left' | 'right'>('left');
+
+    const [showGeometryTools, setShowGeometryTools] = useState(false);
+    const [chamferDistM, setChamferDistM] = useState<number>(CHAMFER_SIZE_PRESETS_M[1]);
+    const [curveSagittaM, setCurveSagittaM] = useState<number>(WALL_CURVE_SAGITTA_PRESETS_M[1]);
+    const [curveDirection, setCurveDirection] = useState<'left' | 'right'>('left');
+    const [curveSegments, setCurveSegments] = useState<number>(DEFAULT_WALL_CURVE_SEGMENTS);
 
     if (!selectedWall) {
       return (
@@ -695,6 +716,236 @@ export const WallInspectorPanel: React.FC<WallInspectorPanelProps> = React.memo(
             Generar Pared en T
           </button>
         </div>
+
+        {(onChamferCornerVertex || onCurveWallBySagitta) && (() => {
+          const cornerA = getChamferableCornerInfo({
+            vertexId: selectedWall.startVertexId,
+            levelId: selectedWall.levelId,
+            walls: allWalls,
+            verticesMap
+          });
+          const cornerB = getChamferableCornerInfo({
+            vertexId: selectedWall.endVertexId,
+            levelId: selectedWall.levelId,
+            walls: allWalls,
+            verticesMap
+          });
+          const signedSagitta = curveDirection === 'left' ? curveSagittaM : -curveSagittaM;
+          const previewPts = sampleQuadraticBezierWallPoints(
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+            Math.max(-0.35, Math.min(0.35, signedSagitta / Math.max(1, wallLen))),
+            curveSegments
+          );
+          const previewPolyline = previewPts
+            .map((p) => `${(12 + p.x * 136).toFixed(1)},${(22 - p.y * 52).toFixed(1)}`)
+            .join(' ');
+
+          return (
+            <div className="pt-2 border-t border-blue-100 space-y-2">
+              <button
+                type="button"
+                onClick={() => setShowGeometryTools((prev) => !prev)}
+                className="w-full flex items-center justify-between py-1.5 px-2.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 cursor-pointer transition-colors"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Spline size={13} className="text-indigo-600" />
+                  <span>Chaflán de Esquina / Curvar Muro</span>
+                </span>
+                {showGeometryTools ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </button>
+
+              {showGeometryTools && (
+                <div className="space-y-3 p-2.5 bg-white rounded-xl border border-slate-200">
+                  {/* 1. Chaflán / Ochava en esquina A o B */}
+                  {onChamferCornerVertex && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase">
+                          Chaflán / Ochava (m)
+                        </span>
+                        <input
+                          type="number"
+                          step="0.05"
+                          min="0.10"
+                          max="3.00"
+                          value={chamferDistM}
+                          onChange={(e) => {
+                            const v = parseFloat(e.target.value);
+                            if (!Number.isNaN(v) && v >= 0.05) setChamferDistM(Number(v.toFixed(2)));
+                          }}
+                          className="w-16 px-1.5 py-0.5 bg-slate-50 border border-slate-300 rounded font-mono font-bold text-xs text-right text-slate-800"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1">
+                        {CHAMFER_SIZE_PRESETS_M.map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => setChamferDistM(d)}
+                            className={`py-0.5 rounded text-[10px] font-mono font-semibold border cursor-pointer ${
+                              Math.abs(chamferDistM - d) < 0.01
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {d.toFixed(2)}m
+                          </button>
+                        ))}
+                      </div>
+
+                      {cornerA.canChamfer || cornerB.canChamfer ? (
+                        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                          <button
+                            type="button"
+                            disabled={!cornerA.canChamfer}
+                            onClick={() => onChamferCornerVertex(selectedWall.startVertexId, chamferDistM)}
+                            className="py-1.5 px-2 rounded-lg text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 text-white cursor-pointer disabled:cursor-not-allowed transition-colors"
+                          >
+                            Achaflanar A
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!cornerB.canChamfer}
+                            onClick={() => onChamferCornerVertex(selectedWall.endVertexId, chamferDistM)}
+                            className="py-1.5 px-2 rounded-lg text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 text-white cursor-pointer disabled:cursor-not-allowed transition-colors"
+                          >
+                            Achaflanar B
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-[10px] text-slate-400">
+                          Ningún extremo forma una esquina simple de 2 muros.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 2. Curvar muro por flecha central (Bézier cuadrática) */}
+                  {onCurveWallBySagitta && (
+                    <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase">
+                          Curvar Muro · Flecha (m)
+                        </span>
+                        <input
+                          type="number"
+                          step="0.05"
+                          min="0.05"
+                          max="5.00"
+                          value={curveSagittaM}
+                          onChange={(e) => {
+                            const v = parseFloat(e.target.value);
+                            if (!Number.isNaN(v) && v >= 0.05) setCurveSagittaM(Number(v.toFixed(2)));
+                          }}
+                          className="w-16 px-1.5 py-0.5 bg-slate-50 border border-slate-300 rounded font-mono font-bold text-xs text-right text-slate-800"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1">
+                        {WALL_CURVE_SAGITTA_PRESETS_M.map((f) => (
+                          <button
+                            key={f}
+                            type="button"
+                            onClick={() => setCurveSagittaM(f)}
+                            className={`py-0.5 rounded text-[10px] font-mono font-semibold border cursor-pointer ${
+                              Math.abs(curveSagittaM - f) < 0.01
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {f.toFixed(2)}m
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setCurveDirection('left')}
+                          className={`py-1 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                            curveDirection === 'left'
+                              ? 'bg-slate-800 text-white border-slate-900'
+                              : 'bg-slate-50 text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          Curvar Izquierda (+)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCurveDirection('right')}
+                          className={`py-1 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                            curveDirection === 'right'
+                              ? 'bg-slate-800 text-white border-slate-900'
+                              : 'bg-slate-50 text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          Curvar Derecha (−)
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] text-slate-500 font-semibold">Tramos:</span>
+                        <div className="flex gap-1">
+                          {WALL_CURVE_SEGMENTS_OPTIONS.map((seg) => (
+                            <button
+                              key={seg}
+                              type="button"
+                              onClick={() => setCurveSegments(seg)}
+                              className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold border cursor-pointer ${
+                                curveSegments === seg
+                                  ? 'bg-blue-600 text-white border-blue-700'
+                                  : 'bg-slate-50 text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              {seg}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Vista previa esquemática de cuerda vs arco Bézier */}
+                      <div className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 flex justify-center">
+                        <svg viewBox="0 0 160 44" className="w-full h-9">
+                          <line
+                            x1="12"
+                            y1="22"
+                            x2="148"
+                            y2="22"
+                            stroke="currentColor"
+                            strokeWidth="1"
+                            strokeDasharray="3 3"
+                            className="text-slate-300"
+                          />
+                          <polyline
+                            points={previewPolyline}
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="text-indigo-600"
+                          />
+                        </svg>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onCurveWallBySagitta(selectedWall.id, signedSagitta, curveSegments)
+                        }
+                        className="w-full py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg shadow-xs text-[11px] cursor-pointer transition-colors"
+                      >
+                        Aplicar Curvatura ({curveSegments} tramos)
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
     );
   }

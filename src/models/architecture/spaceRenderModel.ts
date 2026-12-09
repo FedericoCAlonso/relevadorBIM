@@ -13,7 +13,8 @@ import {
   isSpaceOpenAir,
   isSpaceSemiCovered,
   isSpaceCommon,
-  getSpaceCoverOption
+  getSpaceCoverOption,
+  formatFloorElevationTag
 } from './Space';
 import { ARCHITECTURAL_SPACE_STYLES } from '../../config';
 
@@ -86,24 +87,26 @@ export function getSpaceInfoLabel(
   const area = `${areaM2.toFixed(2)} m²`;
   const title = SURFACE_KIND_TITLE[kind];
   const scopePrefix = isSpaceCommon(space) ? 'COMÚN · ' : '';
+  const nptTag = formatFloorElevationTag(space.floorElevation);
+  const nptSuffix = nptTag ? ` · ${nptTag}` : '';
 
   if (kind === 'void' || kind === 'shaft') return `${scopePrefix}${area} · ${title}`;
 
   if (kind === 'open_air') {
     const factor = getSpaceCoverOption('descubierto').aeaAreaFactor;
-    return `${scopePrefix}${area} · ${title} · ${formatPercent(factor)} AEA)`;
+    return `${scopePrefix}${area} · ${title} · ${formatPercent(factor)} AEA)${nptSuffix}`;
   }
 
   if (kind === 'semi_covered') {
     const factor = getSpaceCoverOption('semicubierto').aeaAreaFactor;
     const pct = formatPercent(factor);
     if (projection?.isPartial) {
-      return `${scopePrefix}${area} · ${title} (Techado: ${projection.coveredAreaM2.toFixed(2)} m² · ${pct} AEA: ${(projection.coveredAreaM2 * factor).toFixed(2)} m² | Libre: ${projection.uncoveredAreaM2.toFixed(2)} m²)`;
+      return `${scopePrefix}${area} · ${title} (Techado: ${projection.coveredAreaM2.toFixed(2)} m² · ${pct} AEA: ${(projection.coveredAreaM2 * factor).toFixed(2)} m² | Libre: ${projection.uncoveredAreaM2.toFixed(2)} m²)${nptSuffix}`;
     }
-    return `${scopePrefix}${area} · ${title} · h: ${space.ceilingHeight.toFixed(2)}m (${pct} AEA: ${(areaM2 * factor).toFixed(2)} m²)`;
+    return `${scopePrefix}${area} · ${title} · h: ${space.ceilingHeight.toFixed(2)}m (${pct} AEA: ${(areaM2 * factor).toFixed(2)} m²)${nptSuffix}`;
   }
 
-  return `${scopePrefix}${area} · h: ${space.ceilingHeight.toFixed(2)}m`;
+  return `${scopePrefix}${area} · h: ${space.ceilingHeight.toFixed(2)}m${nptSuffix}`;
 }
 
 /** Caja envolvente axial de un polígono (para cruces diagonales de vacíos). */

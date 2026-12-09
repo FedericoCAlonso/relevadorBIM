@@ -22,6 +22,8 @@ import type {
   Circuit,
   Panel,
   ConduitMaterial,
+  ConduitRoutingMode,
+  ConduitRoutingPlane,
   ConduitTypeDefinition,
   CableTypeDefinition,
   BoxTypeDefinition,
@@ -212,6 +214,8 @@ export interface ArchitectureSlice {
   }) => void;
   rotateWall: (wallId: string, deltaAngleDeg: number) => void;
   invertWallDirection: (wallId: string) => void;
+  chamferCornerVertex: (vertexId: string, chamferDistanceM: number) => string | null;
+  curveWallBySagitta: (wallId: string, sagittaM: number, segments?: number) => string[];
   deleteWall: (wallId: string) => void;
   undoLastWall: () => void;
   updateOpening: (openingId: string, updates: Partial<Opening>) => void;
@@ -278,6 +282,19 @@ export interface ElectricalSlice {
     elementIds: string[],
     updates: Partial<ElectricalElement>
   ) => void;
+  batchAssignCircuitAndGenerateConduits: (params: {
+    elementIds: string[];
+    circuitId: string;
+    verificationStatus?: ConduitVerificationStatus;
+    connectToPanel?: boolean;
+    defaultMaterial?: ConduitMaterial;
+    defaultDiameterMM?: number;
+    defaultRoutingMode?: ConduitRoutingMode;
+    defaultRoutingPlane?: ConduitRoutingPlane;
+  }) => {
+    createdConduitsCount: number;
+    propagatedReturnsCount: number;
+  };
 
   addConduit: (conduit: Conduit) => void;
   updateConduit: (conduitId: string, updates: Partial<Conduit>) => void;

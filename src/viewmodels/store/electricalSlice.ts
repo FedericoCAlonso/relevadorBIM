@@ -11,6 +11,7 @@
 
 import { applyBranchUpdates, syncPassingCircuits } from '../../models/electrical/electricalBranch';
 import { deriveConduitConductors } from '../../models/electrical/electricalConductorDerivation';
+import { generatePresumedConduits } from '../../models/electrical/presumedConduitGenerator';
 import { isConduitPresumed } from '../../models/electrical/electricalStandards';
 import { buildDefaultPanelsAndCircuits } from '../../models/architecture/projectMigration';
 import type { ElectricalSlice, StoreGet, StoreSet } from './storeTypes';
@@ -97,6 +98,80 @@ export function createElectricalSlice(set: StoreSet, get: StoreGet): ElectricalS
           }
         };
       }),
+
+    batchAssignCircuitAndGenerateConduits: ({
+      elementIds,
+      circuitId,
+      verificationStatus = 'presumed',
+      connectToPanel = true,
+      defaultMaterial,
+      defaultDiameterMM,
+      defaultRoutingMode,
+      defaultRoutingPlane
+    }) => {
+      let createdConduitsCount = 0;
+      let propagatedReturnsCount = 0;
+
+      if (!circuitId || elementIds.length === 0) {
+        return { createdConduitsCount, propagatedReturnsCount };
+      }
+
+      set((state) => {
+        const idSet = new Set(elementIds);
+        const updatedElements = state.project.electricalElements.map((e) =>
+          idSet.has(e.id) ? { ...e, circuitId } : e
+        );
+
+        const targetLevelId =
+          updatedElements.find((e) => idSet.has(e.id))?.levelId ?? state.project.activeLevelId;
+
+        const projectWithAssignedCircuit = {
+          ...state.project,
+          electricalElements: updatedElements
+        };
+
+        const generated = generatePresumedConduits({
+          project: projectWithAssignedCircuit,
+          levelId: targetLevelId,
+          circuitId,
+          targetElementIds: elementIds,
+          verificationStatus,
+          connectToPanel,
+          defaultMaterial,
+          defaultDiameterMM,
+          defaultRoutingMode,
+          defaultRoutingPlane,
+          idPrefix: `cond-batch-${Date.now().toString(36)}`
+        });
+
+        createdConduitsCount = generated.newConduits.length;
+        propagatedReturnsCount = generated.propagatedReturnsCount;
+
+        const updatedExistingMap = new Map(
+          generated.updatedExistingConduits.map((c) => [c.id, c])
+        );
+        const mergedConduits = [
+          ...state.project.conduits.map((c) => updatedExistingMap.get(c.id) ?? c),
+          ...generated.newConduits
+        ];
+
+        const synced = syncPassingCircuits({
+          elements: updatedElements,
+          conduits: mergedConduits
+        });
+
+        return {
+          project: {
+            ...state.project,
+            electricalElements: synced.updatedElements,
+            conduits: synced.updatedConduits,
+            meta: { ...state.project.meta, updatedAt: Date.now() }
+          }
+        };
+      });
+
+      return { createdConduitsCount, propagatedReturnsCount };
+    },
 
     addConduit: (conduit) =>
       set((state) => {

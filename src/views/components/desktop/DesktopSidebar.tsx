@@ -101,6 +101,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
     setActiveAnchorVertexId,
     toggleVertexPin,
     detachWallEndpoint,
+    chamferCornerVertex,
+    curveWallBySagitta,
     updateOpening,
     deleteOpening,
     updateSpace,
@@ -350,6 +352,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                 onAddOpeningReferenced={addOpeningReferenced}
                 onDeleteOpening={deleteOpening}
                 onAddBranchWallFromOffset={addBranchWallFromOffset}
+                onChamferCornerVertex={chamferCornerVertex}
+                onCurveWallBySagitta={curveWallBySagitta}
               />
             ) : null}
           </>

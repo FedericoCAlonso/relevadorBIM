@@ -27,6 +27,10 @@ import { materializeSchematicIntoProject } from '../../models/surveying/Schemati
 import { applyRelativeReferencePosition } from '../../models/surveying/RelativeReferenceEngine';
 import { resizeSpaceOrthogonal as resizeSpaceOrthogonalHelper } from '../../models/architecture/SpaceOrthogonalResize';
 import { adjustOpeningOnWallResize } from '../../models/architecture/WallSnapEngine';
+import {
+  chamferWallCorner,
+  curveWallWithSagitta
+} from '../../models/architecture/WallGeometryTransformEngine';
 import type { StructuralColumn, StructuralBeam } from '../../models/architecture/StructuralElement';
 import type { VerticalPortal } from '../../models/architecture/VerticalPortal';
 import {
@@ -1169,6 +1173,42 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
         selectedEntity: state.selectedEntity?.id === portalId ? null : state.selectedEntity,
         selectedEntities: state.selectedEntities.filter((e) => e.id !== portalId)
       })),
+
+    chamferCornerVertex: (vertexId, chamferDistanceM) => {
+      const { project } = get();
+      const res = chamferWallCorner({
+        vertexId,
+        chamferDistanceM,
+        project,
+        levelId: project.activeLevelId
+      });
+      if (!res) return null;
+      set({
+        project: res.project,
+        selectedEntity: { type: 'wall', id: res.chamferWallId },
+        selectedEntities: [{ type: 'wall', id: res.chamferWallId }],
+        activeAnchorVertexId: res.vertex2Id
+      });
+      return res.chamferWallId;
+    },
+
+    curveWallBySagitta: (wallId, sagittaM, segments) => {
+      const { project } = get();
+      const res = curveWallWithSagitta({
+        wallId,
+        sagittaM,
+        segments,
+        project
+      });
+      if (!res) return [];
+      const firstId = res.createdWallIds[0];
+      set({
+        project: res.project,
+        selectedEntity: firstId ? { type: 'wall', id: firstId } : null,
+        selectedEntities: firstId ? [{ type: 'wall', id: firstId }] : []
+      });
+      return res.createdWallIds;
+    },
 
     updateSpace: (spaceId, updates) =>
       set((state) => ({

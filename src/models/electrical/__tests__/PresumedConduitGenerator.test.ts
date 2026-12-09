@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createEmptyProject } from '../../architecture/BuildingProject';
 import {
   generatePresumedConduits,
-  recalculatePresumedConduits
+  recalculatePresumedConduits,
+  parseReturnRefs,
+  propagateSwitchReturnsOnConduits
 } from '../presumedConduitGenerator';
 import { resolveConduitVisualSpec } from '../electricalCanvasModel';
 import { generarComputoCotizador } from '../../../services/cotizadorBridge';
@@ -294,5 +296,221 @@ describe('PresumedConduitGenerator & Canalizaciones Presuntas', () => {
     const finalConduits = useProjectStore.getState().project.conduits;
     expect(finalConduits).toHaveLength(1);
     expect(finalConduits[0].id).toBe('c-real');
+  });
+
+  it('parseReturnRefs normaliza códigos simples y múltiples sin duplicados', () => {
+    expect(parseReturnRefs('a')).toEqual(['a']);
+    expect(parseReturnRefs('A, b / a + C')).toEqual(['a', 'b', 'c']);
+    expect(parseReturnRefs('')).toEqual([]);
+    expect(parseReturnRefs(undefined)).toEqual([]);
+  });
+
+  it('propaga retornos de efecto (returnRef) a través de cajas intermedias y puentes de combinación', () => {
+    const circuits = [makeCircuit({ id: 'c1', wireSectionBaseMM2: 1.5 })];
+    const elements: ElectricalElement[] = [
+      makeElement({
+        id: 'sw-a',
+        symbolId: 'sym-planta-interruptor-1',
+        placement: 'wall',
+        heightZ: 1.2,
+        circuitId: 'c1',
+        returnRef: 'a'
+      }),
+      makeElement({
+        id: 'box-mid',
+        symbolId: 'sym-planta-boca-techo',
+        circuitId: 'c1'
+      }),
+      makeElement({
+        id: 'light-a',
+        symbolId: 'sym-planta-boca-techo',
+        circuitId: 'c1',
+        returnRef: 'a'
+      }),
+      makeElement({
+        id: 'comb-1',
+        symbolId: 'sym-planta-interruptor-combinacion',
+        placement: 'wall',
+        heightZ: 1.2,
+        circuitId: 'c1',
+        returnRef: 'b'
+      }),
+      makeElement({
+        id: 'comb-2',
+        symbolId: 'sym-planta-interruptor-combinacion',
+        placement: 'wall',
+        heightZ: 1.2,
+        circuitId: 'c1',
+        returnRef: 'b'
+      })
+    ];
+
+    const conduits: Conduit[] = [
+      {
+        id: 'c-1',
+        circuitId: 'c1',
+        circuitIds: ['c1'],
+        fromElementId: 'sw-a',
+        toElementId: 'box-mid',
+        fromLevelId: 'level-1',
+        toLevelId: 'level-1',
+        diameterMM: 19,
+        material: 'hierro_semipesado_rs',
+        isVerticalRiser: false,
+        conductors: [
+          { role: 'fase', sectionMM2: 1.5, circuitId: 'c1' },
+          { role: 'pe', sectionMM2: 2.5, circuitId: 'c1' }
+        ]
+      },
+      {
+        id: 'c-2',
+        circuitId: 'c1',
+        circuitIds: ['c1'],
+        fromElementId: 'box-mid',
+        toElementId: 'light-a',
+        fromLevelId: 'level-1',
+        toLevelId: 'level-1',
+        diameterMM: 19,
+        material: 'hierro_semipesado_rs',
+        isVerticalRiser: false,
+        conductors: [
+          { role: 'fase', sectionMM2: 1.5, circuitId: 'c1' },
+          { role: 'neutro', sectionMM2: 1.5, circuitId: 'c1' },
+          { role: 'pe', sectionMM2: 2.5, circuitId: 'c1' }
+        ]
+      },
+      {
+        id: 'c-3',
+        circuitId: 'c1',
+        circuitIds: ['c1'],
+        fromElementId: 'comb-1',
+        toElementId: 'box-mid',
+        fromLevelId: 'level-1',
+        toLevelId: 'level-1',
+        diameterMM: 19,
+        material: 'hierro_semipesado_rs',
+        isVerticalRiser: false,
+        conductors: [{ role: 'fase', sectionMM2: 1.5, circuitId: 'c1' }]
+      },
+      {
+        id: 'c-4',
+        circuitId: 'c1',
+        circuitIds: ['c1'],
+        fromElementId: 'box-mid',
+        toElementId: 'comb-2',
+        fromLevelId: 'level-1',
+        toLevelId: 'level-1',
+        diameterMM: 19,
+        material: 'hierro_semipesado_rs',
+        isVerticalRiser: false,
+        conductors: [{ role: 'fase', sectionMM2: 1.5, circuitId: 'c1' }]
+      }
+    ];
+
+    const res = propagateSwitchReturnsOnConduits({
+      conduits,
+      elements,
+      circuits,
+      levelId: 'level-1',
+      circuitId: 'c1'
+    });
+
+    const c1 = res.updatedConduits.find((c) => c.id === 'c-1')!;
+    const c2 = res.updatedConduits.find((c) => c.id === 'c-2')!;
+    const c3 = res.updatedConduits.find((c) => c.id === 'c-3')!;
+    const c4 = res.updatedConduits.find((c) => c.id === 'c-4')!;
+
+    expect(c1.conductors.some((w) => w.role === 'retorno' && w.reference === 'a')).toBe(true);
+    expect(c2.conductors.some((w) => w.role === 'retorno' && w.reference === 'a')).toBe(true);
+    expect(c3.conductors.some((w) => w.role === 'retorno' && w.reference === 'b1')).toBe(true);
+    expect(c3.conductors.some((w) => w.role === 'retorno' && w.reference === 'b2')).toBe(true);
+    expect(c4.conductors.some((w) => w.role === 'retorno' && w.reference === 'b1')).toBe(true);
+    expect(c4.conductors.some((w) => w.role === 'retorno' && w.reference === 'b2')).toBe(true);
+    expect(res.addedReturnsCount).toBe(6);
+  });
+
+  it('batchAssignCircuitAndGenerateConduits asigna circuito, conecta solo bocas seleccionadas y propaga retornos en 1 paso Undo', () => {
+    const store = useProjectStore.getState();
+    const circuitId = store.project.circuits[0].id;
+    const panelId = store.project.panels[0].id;
+    store.updatePanel(panelId, { x: 0, y: 0, isPlaced: true, levelId: store.project.activeLevelId });
+
+    store.addElectricalElement(
+      makeElement({
+        id: 'sel-sw',
+        levelId: store.project.activeLevelId,
+        spaceId: 'sp-living',
+        symbolId: 'sym-planta-interruptor-1',
+        placement: 'wall',
+        x: 2,
+        y: 0,
+        heightZ: 1.2,
+        circuitId: null,
+        returnRef: 'a'
+      })
+    );
+    store.addElectricalElement(
+      makeElement({
+        id: 'sel-l1',
+        levelId: store.project.activeLevelId,
+        spaceId: 'sp-living',
+        symbolId: 'sym-planta-boca-techo',
+        x: 5,
+        y: 0,
+        circuitId: null,
+        returnRef: 'a'
+      })
+    );
+    store.addElectricalElement(
+      makeElement({
+        id: 'sel-l2',
+        levelId: store.project.activeLevelId,
+        spaceId: 'sp-living',
+        symbolId: 'sym-planta-boca-techo',
+        x: 6,
+        y: 0,
+        circuitId: null,
+        returnRef: 'a'
+      })
+    );
+    // Boca NO seleccionada: no debe asignarse ni cablearse
+    store.addElectricalElement(
+      makeElement({
+        id: 'other-boca',
+        levelId: store.project.activeLevelId,
+        symbolId: 'sym-planta-boca-techo',
+        x: 1,
+        y: 1,
+        circuitId: null
+      })
+    );
+
+    const result = useProjectStore.getState().batchAssignCircuitAndGenerateConduits({
+      elementIds: ['sel-sw', 'sel-l1', 'sel-l2'],
+      circuitId,
+      verificationStatus: 'verified',
+      connectToPanel: true
+    });
+
+    const stateAfter = useProjectStore.getState().project;
+    expect(result.createdConduitsCount).toBe(3); // panel + 3 bocas = 3 tramos
+    expect(stateAfter.electricalElements.find((e) => e.id === 'sel-sw')?.circuitId).toBe(circuitId);
+    expect(stateAfter.electricalElements.find((e) => e.id === 'sel-l2')?.circuitId).toBe(circuitId);
+    expect(stateAfter.electricalElements.find((e) => e.id === 'other-boca')?.circuitId).toBeNull();
+    expect(stateAfter.conduits.every((c) => c.verificationStatus === 'verified')).toBe(true);
+    // El tramo entre sel-l1 y sel-l2 debe llevar retorno 'a' propagado desde sel-sw
+    const l1ToL2 = stateAfter.conduits.find(
+      (c) =>
+        (c.fromElementId === 'sel-l1' && c.toElementId === 'sel-l2') ||
+        (c.fromElementId === 'sel-l2' && c.toElementId === 'sel-l1')
+    );
+    expect(l1ToL2).toBeDefined();
+    expect(l1ToL2!.conductors.some((w) => w.role === 'retorno' && w.reference === 'a')).toBe(true);
+
+    // Undo revierte asignación + cañerías en un único paso
+    useProjectStore.getState().undo();
+    const stateUndone = useProjectStore.getState().project;
+    expect(stateUndone.conduits).toHaveLength(0);
+    expect(stateUndone.electricalElements.find((e) => e.id === 'sel-sw')?.circuitId).toBeNull();
   });
 });
