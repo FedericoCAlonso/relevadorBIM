@@ -157,22 +157,22 @@ describe('electricalCanvasModel - cálculos visuales de planta eléctrica', () =
     const m60 = computeCanvasSymbolMetrics({ zoom: 60, escalaBase: 1 });
     const m120 = computeCanvasSymbolMetrics({ zoom: 120, escalaBase: 1 });
 
-    expect(m30.scalePx).toBeCloseTo(9, 2);
-    expect(m60.scalePx).toBeCloseTo(18, 2);
-    expect(m120.scalePx).toBeCloseTo(36, 2);
-    expect(m30.hitRadiusPx).toBeLessThan(m60.hitRadiusPx);
+    expect(m30.scalePx).toBeCloseTo(4.8, 2);
+    expect(m60.scalePx).toBeCloseTo(9.6, 2);
+    expect(m120.scalePx).toBeCloseTo(19.2, 2);
+    expect(m60.hitRadiusPx).toBeLessThan(m120.hitRadiusPx);
     expect(m30.labelFontSizePx).toBeLessThan(m120.labelFontSizePx);
 
     const switchSym = getSymbolById('sym-planta-llave-1');
     const bocaSym = getSymbolById('sym-planta-boca-techo');
     const meterSym = getSymbolById('sym-planta-medidor');
 
-    expect(switchSym?.escalaBase).toBeGreaterThan(1.5);
-    const mSwitch = computeCanvasSymbolMetrics({ zoom: 60, escalaBase: switchSym?.escalaBase });
-    const mBoca = computeCanvasSymbolMetrics({ zoom: 60, escalaBase: bocaSym?.escalaBase });
-    const mMeter = computeCanvasSymbolMetrics({ zoom: 60, escalaBase: meterSym?.escalaBase });
+    expect(switchSym?.escalaBase).toBeGreaterThan(1.3);
+    const mSwitch = computeCanvasSymbolMetrics({ zoom: 100, escalaBase: switchSym?.escalaBase });
+    const mBoca = computeCanvasSymbolMetrics({ zoom: 100, escalaBase: bocaSym?.escalaBase });
+    const mMeter = computeCanvasSymbolMetrics({ zoom: 100, escalaBase: meterSym?.escalaBase });
 
-    expect(mSwitch.scalePx).toBeGreaterThan(mBoca.scalePx * 1.5);
+    expect(mSwitch.scalePx).toBeGreaterThan(mBoca.scalePx * 1.3);
     expect(mMeter.scalePx).toBeLessThan(mBoca.scalePx);
   });
 });

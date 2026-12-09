@@ -77,7 +77,7 @@
     {
       "id": "sym-planta-llave-1",
       "label": "Llave 1 Punto",
-      "escalaBase": 1.75,
+      "escalaBase": 1.45,
       "anclaje": {
         "x": 0,
         "y": 0
@@ -89,7 +89,7 @@
     {
       "id": "sym-planta-llave-2",
       "label": "Llave 2 Puntos",
-      "escalaBase": 1.75,
+      "escalaBase": 1.45,
       "anclaje": {
         "x": 0,
         "y": 0
@@ -101,7 +101,7 @@
     {
       "id": "sym-planta-llave-3",
       "label": "Llave 3 Puntos",
-      "escalaBase": 1.75,
+      "escalaBase": 1.45,
       "anclaje": {
         "x": 0,
         "y": 0
@@ -113,7 +113,7 @@
     {
       "id": "sym-planta-llave-4",
       "label": "Llave 4 Puntos",
-      "escalaBase": 1.75,
+      "escalaBase": 1.45,
       "anclaje": {
         "x": 0,
         "y": 0
@@ -125,7 +125,7 @@
     {
       "id": "sym-planta-llave-comb",
       "label": "Llave de Combinación",
-      "escalaBase": 1.75,
+      "escalaBase": 1.45,
       "anclaje": {
         "x": 0,
         "y": 0
@@ -137,7 +137,7 @@
     {
       "id": "sym-planta-tp",
       "label": "Tablero Principal",
-      "escalaBase": 0.8,
+      "escalaBase": 0.75,
       "anclaje": {
         "x": 0,
         "y": 0
@@ -149,7 +149,7 @@
     {
       "id": "sym-planta-ts",
       "label": "Tablero Seccional",
-      "escalaBase": 0.8,
+      "escalaBase": 0.75,
       "anclaje": {
         "x": 0,
         "y": 0
@@ -161,7 +161,7 @@
     {
       "id": "sym-planta-medidor",
       "label": "Medidor de Energía",
-      "escalaBase": 0.55,
+      "escalaBase": 0.45,
       "anclaje": {
         "x": 0,
         "y": 0

@@ -84,21 +84,21 @@ export function computeCanvasSymbolMetrics(params: {
   const hitRadiusPx = Number(
     Math.max(
       S.symbolMinHitRadiusPx,
-      Math.min(S.symbolMaxHitRadiusPx, baseUnitPx * (isTablero ? 1.85 : 1.45))
+      Math.min(S.symbolMaxHitRadiusPx, baseUnitPx * (isTablero ? 1.55 : 1.15))
     ).toFixed(2)
   );
   const selectionHaloRadiusPx = Number(
-    Math.max(8, baseUnitPx * (isTablero ? 1.55 : 1.18)).toFixed(2)
+    Math.max(7, baseUnitPx * (isTablero ? 1.45 : 0.95)).toFixed(2)
   );
   const labelOffsetX = Number(
-    Math.max(8, baseUnitPx * (isTablero ? 1.45 : 0.92)).toFixed(2)
+    Math.max(6, baseUnitPx * (isTablero ? 1.35 : 0.78)).toFixed(2)
   );
   const labelFontSizePx = Number(
-    Math.max(6.5, Math.min(14, baseUnitPx * 0.56)).toFixed(2)
+    Math.max(6, Math.min(11, baseUnitPx * 0.62)).toFixed(2)
   );
   const strokeWidth = isTablero ? 0.12 : isSelected ? 0.10 : 0.08;
-  const panelHitWidthPx = Number(Math.max(28, baseUnitPx * 3.0).toFixed(2));
-  const panelHitHeightPx = Number(Math.max(20, baseUnitPx * 2.0).toFixed(2));
+  const panelHitWidthPx = Number(Math.max(22, baseUnitPx * 2.5).toFixed(2));
+  const panelHitHeightPx = Number(Math.max(16, baseUnitPx * 1.4).toFixed(2));
 
   return {
     scalePx,
