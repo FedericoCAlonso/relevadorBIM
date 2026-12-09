@@ -15,6 +15,7 @@ import { BimCanvas, type WallPlacementSnap } from './views/components/canvas/Bim
 import { TopStatusBar } from './views/components/survey/TopStatusBar';
 import { ThumbSurveyDock } from './views/components/survey/ThumbSurveyDock';
 import { DesktopSidebar } from './views/components/desktop/DesktopSidebar';
+import { DesktopInspectorDrawer } from './views/components/desktop/DesktopInspectorDrawer';
 import { SurveyActionSheets } from './views/components/survey/SurveyActionSheets';
 import { useWallElevationStore } from './viewmodels/useWallElevationViewModel';
 import { useCeilingPlanStore } from './viewmodels/useCeilingPlanViewModel';
@@ -35,6 +36,11 @@ const SpaceEditModal = lazy(() =>
 );
 const ComputoModal = lazy(() =>
   import('./views/components/survey/ComputoModal').then((m) => ({ default: m.ComputoModal }))
+);
+const SurveyDataGridModal = lazy(() =>
+  import('./views/components/survey/SurveyDataGridModal').then((m) => ({
+    default: m.SurveyDataGridModal
+  }))
 );
 const MainMenuModal = lazy(() =>
   import('./views/components/menu/MainMenuModal').then((m) => ({ default: m.MainMenuModal }))
@@ -253,6 +259,7 @@ export function App() {
   const [isArchitectureLocked, setIsArchitectureLocked] = useState(false);
   const [showComputoModal, setShowComputoModal] = useState(false);
   const [showSchematicBuilderModal, setShowSchematicBuilderModal] = useState(false);
+  const [showDataGridModal, setShowDataGridModal] = useState(false);
   const [showMainMenu, setShowMainMenu] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
@@ -307,6 +314,8 @@ export function App() {
       const ceilingActive = Boolean(useCeilingPlanStore.getState().activeSpaceId);
       const hasOpenModal = Boolean(
         showComputoModal ||
+          showDataGridModal ||
+          showSchematicBuilderModal ||
           showMainMenu ||
           showSettingsModal ||
           showExportModal ||
@@ -344,6 +353,8 @@ export function App() {
           else if (showBlueprintPrintModal) setShowBlueprintPrintModal(false);
           else if (showExportModal) setShowExportModal(false);
           else if (showComputoModal) setShowComputoModal(false);
+          else if (showDataGridModal) setShowDataGridModal(false);
+          else if (showSchematicBuilderModal) setShowSchematicBuilderModal(false);
           else if (showSettingsModal) setShowSettingsModal(false);
           else if (showMainMenu) setShowMainMenu(false);
           else if (showTeeModal) setShowTeeModal(false);
@@ -594,20 +605,14 @@ export function App() {
             onOpenCircuits={() => setShowCircuitsModal(true)}
             onOpenElectricalReport={() => setShowElectricalReportModal(true)}
             onOpenSchematicBuilder={() => setShowSchematicBuilderModal(true)}
-            editingConduitRouteId={editingConduitRouteId}
-            onStartEditingConduitRoute={startEditingConduitRoute}
-            onFinishEditingConduitRoute={finishEditingConduitRoute}
-            onStartRedesigningConduitRoute={startRedesigningConduitRoute}
-            onUndoEditingConduitWaypoint={undoEditingConduitWaypoint}
+            onOpenDataGrid={() => setShowDataGridModal(true)}
             wallJustification={wallJustification}
             onChangeJustification={setWallJustification}
-            onStartDrawingOverhang={startDrawingOverhang}
-            onStartMovingSpace={startMovingSpace}
           />
         )}
 
         {/* Lienzo Gráfico CAD 2D */}
-        <main className={`flex-1 w-full h-full relative ${isDesktop ? 'pb-0' : 'pb-44'}`}>
+        <main className={`flex-1 min-w-0 w-full h-full relative ${isDesktop ? 'pb-0' : 'pb-44'}`}>
           {/* Barra Contextual Flotante de Inserción Continua de Símbolos (Exclusivo Escritorio) */}
           {selectedSymbolId && isDesktop && (
             <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 flex items-center flex-wrap max-w-[95vw] gap-2 bg-slate-900/90 backdrop-blur-md text-white px-3 py-1.5 rounded-full shadow-2xl border border-slate-700/80 text-xs animate-in fade-in slide-in-from-top-2 duration-200">
@@ -1039,6 +1044,20 @@ export function App() {
             </div>
           )}
         </main>
+
+        {/* Inspector Contextual Derecho (Visible solo en Escritorio cuando hay selección) */}
+        {isDesktop && (
+          <DesktopInspectorDrawer
+            editingConduitRouteId={editingConduitRouteId}
+            onStartEditingConduitRoute={startEditingConduitRoute}
+            onFinishEditingConduitRoute={finishEditingConduitRoute}
+            onStartRedesigningConduitRoute={startRedesigningConduitRoute}
+            onUndoEditingConduitWaypoint={undoEditingConduitWaypoint}
+            onStartDrawingOverhang={startDrawingOverhang}
+            onStartMovingSpace={startMovingSpace}
+            onOpenCircuits={() => setShowCircuitsModal(true)}
+          />
+        )}
       </div>
 
       {/* 3. En Móvil: Botonera Ergonómica Inferior en Zona del Pulgar */}
@@ -1148,6 +1167,13 @@ export function App() {
           />
         )}
 
+        {showDataGridModal && (
+          <SurveyDataGridModal
+            isOpen={showDataGridModal}
+            onClose={() => setShowDataGridModal(false)}
+          />
+        )}
+
         {showMainMenu && (
           <MainMenuModal
             isOpen={showMainMenu}
@@ -1161,6 +1187,7 @@ export function App() {
             onOpenBatchSelect={() => setShowBatchSelectModal(true)}
             onOpenVoiceAssistant={() => voiceAssistant.setIsModalOpen(true)}
             onOpenSchematicBuilder={() => setShowSchematicBuilderModal(true)}
+            onOpenDataGrid={() => setShowDataGridModal(true)}
             hasUnderlay={Boolean(activeUnderlay)}
             onLoadUnderlay={handleLoadUnderlayFile}
             onStartUnderlayCalibration={startUnderlayCalibration}

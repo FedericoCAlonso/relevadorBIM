@@ -7,7 +7,8 @@ import type { Wall, WallVertex } from '../../../../models/architecture/Wall';
 import { calculateWallSnap } from '../../../../models/architecture/Wall';
 import {
   resolvePanelSymbolId,
-  shouldInterceptElectricalNodeClick
+  shouldInterceptElectricalNodeClick,
+  computeCanvasSymbolMetrics
 } from '../../../../models/electrical/electricalCanvasModel';
 import { AeaCanvasSymbol } from '../../electrical/AeaSymbolIcon';
 import { CAD_ELECTRICAL_STYLES as S } from '../../../../config';
@@ -75,6 +76,8 @@ export const PanelsLayer: React.FC<PanelsLayerProps> = React.memo(
         const isPendingStart = pendingConduitStartId === panel.id;
         const panelCircuitsCount = circuits.filter((c) => c.panelId === panel.id).length;
         const symbolId = resolvePanelSymbolId(panel);
+
+        const panelMetrics = computeCanvasSymbolMetrics({ zoom, isTablero: true, isSelected });
 
         return (
           <g
@@ -191,16 +194,16 @@ export const PanelsLayer: React.FC<PanelsLayerProps> = React.memo(
             }}
             onMouseDown={(e) => e.stopPropagation()}
           >
-            {/* Hitbox táctil ampliada para arrastre de tablero en pantalla táctil */}
+            {/* Hitbox táctil escalada proporcionalmente al zoom */}
             <circle
-              r={isSelected ? S.panelHitRadiusSelectedPx : S.panelHitRadiusDefaultPx}
+              r={isSelected ? Math.max(panelMetrics.hitRadiusPx, panelMetrics.selectionHaloRadiusPx + 6) : panelMetrics.hitRadiusPx}
               fill="transparent"
               pointerEvents="all"
               className={isSelected && !isConnectingConduit ? 'cursor-move' : 'cursor-pointer'}
             />
             {isSelected && (
               <circle
-                r={S.panelSelectionHaloRadiusPx}
+                r={panelMetrics.selectionHaloRadiusPx + 4}
                 fill="none"
                 stroke={S.panelSelectionStroke}
                 strokeWidth={1.5}

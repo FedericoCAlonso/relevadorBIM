@@ -3,10 +3,12 @@ import {
   resolvePanelSymbolId,
   isCeilingSymbol,
   shouldInterceptElectricalNodeClick,
+  computeCanvasSymbolMetrics,
   computeTerminalReferenceBadge,
   computeConduitCanvasPath,
   resolveConduitVisualSpec
 } from '../electricalCanvasModel';
+import { getSymbolById } from '../symbolsLib';
 import type { ElectricalElement, Conduit, Circuit } from '../ElectricalModel';
 import { createDefaultLevel, type Level } from '../../architecture/Level';
 import { CAD_ELECTRICAL_STYLES } from '../../../config';
@@ -148,5 +150,29 @@ describe('electricalCanvasModel - cálculos visuales de planta eléctrica', () =
     expect(shouldInterceptElectricalNodeClick(true, false)).toBe(true);
     expect(shouldInterceptElectricalNodeClick(false, true)).toBe(false);
     expect(shouldInterceptElectricalNodeClick(false, false)).toBe(false);
+  });
+
+  it('computeCanvasSymbolMetrics escala símbolos proporcionalmente al zoom y respeta escalaBase de llaves', () => {
+    const m30 = computeCanvasSymbolMetrics({ zoom: 30, escalaBase: 1 });
+    const m60 = computeCanvasSymbolMetrics({ zoom: 60, escalaBase: 1 });
+    const m120 = computeCanvasSymbolMetrics({ zoom: 120, escalaBase: 1 });
+
+    expect(m30.scalePx).toBeCloseTo(9, 2);
+    expect(m60.scalePx).toBeCloseTo(18, 2);
+    expect(m120.scalePx).toBeCloseTo(36, 2);
+    expect(m30.hitRadiusPx).toBeLessThan(m60.hitRadiusPx);
+    expect(m30.labelFontSizePx).toBeLessThan(m120.labelFontSizePx);
+
+    const switchSym = getSymbolById('sym-planta-llave-1');
+    const bocaSym = getSymbolById('sym-planta-boca-techo');
+    const meterSym = getSymbolById('sym-planta-medidor');
+
+    expect(switchSym?.escalaBase).toBeGreaterThan(1.5);
+    const mSwitch = computeCanvasSymbolMetrics({ zoom: 60, escalaBase: switchSym?.escalaBase });
+    const mBoca = computeCanvasSymbolMetrics({ zoom: 60, escalaBase: bocaSym?.escalaBase });
+    const mMeter = computeCanvasSymbolMetrics({ zoom: 60, escalaBase: meterSym?.escalaBase });
+
+    expect(mSwitch.scalePx).toBeGreaterThan(mBoca.scalePx * 1.5);
+    expect(mMeter.scalePx).toBeLessThan(mBoca.scalePx);
   });
 });

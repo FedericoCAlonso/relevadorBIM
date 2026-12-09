@@ -17,7 +17,8 @@ import { formatElementLabel } from '../../../../models/electrical/elementLabelli
 import {
   isCeilingSymbol,
   computeTerminalReferenceBadge,
-  shouldInterceptElectricalNodeClick
+  shouldInterceptElectricalNodeClick,
+  computeCanvasSymbolMetrics
 } from '../../../../models/electrical/electricalCanvasModel';
 import { AeaCanvasSymbol } from '../../electrical/AeaSymbolIcon';
 import { CAD_ELECTRICAL_STYLES as S } from '../../../../config';
@@ -109,6 +110,8 @@ export const ElectricalElementsLayer: React.FC<ElectricalElementsLayerProps> = R
             : isTerminalRef && !isConnectingConduit
             ? 'cursor-grab active:cursor-grabbing'
             : 'cursor-pointer';
+
+        const nodeMetrics = computeCanvasSymbolMetrics({ zoom, isSelected });
 
         return (
           <g
@@ -227,16 +230,16 @@ export const ElectricalElementsLayer: React.FC<ElectricalElementsLayerProps> = R
             }}
             onMouseDown={(e) => e.stopPropagation()}
           >
-            {/* Hitbox táctil ampliada para arrastre ergonómico en pantalla táctil */}
+            {/* Hitbox táctil escalada proporcionalmente al zoom */}
             <circle
-              r={isSelected ? S.elementHitRadiusSelectedPx : S.elementHitRadiusDefaultPx}
+              r={isSelected ? Math.max(nodeMetrics.hitRadiusPx, nodeMetrics.selectionHaloRadiusPx + 6) : nodeMetrics.hitRadiusPx}
               fill="transparent"
               pointerEvents="all"
               className={isSelected && !isConnectingConduit ? 'cursor-move' : 'cursor-pointer'}
             />
             {isSelected && (
               <circle
-                r={S.elementSelectionHaloRadiusPx}
+                r={nodeMetrics.selectionHaloRadiusPx + 4}
                 fill="none"
                 stroke={S.elementSelectionStroke}
                 strokeWidth={1.5}

@@ -106,7 +106,8 @@ export interface DeriveConduitConductorsParams {
   extraConductors?: readonly ConductorLine[];
 }
 
-const RETURN_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f'];
+export const RETURN_EFFECT_PRESETS: readonly string[] = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
+const RETURN_LETTERS = RETURN_EFFECT_PRESETS;
 
 /**
  * Deriva de forma pura y determinística la lista de conductores que deben ocupar

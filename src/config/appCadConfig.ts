@@ -242,7 +242,16 @@ export const CAD_ELECTRICAL_STYLES = {
   white: '#ffffff',
   panelSnapToleranceM: 0.45,
   elementSnapToleranceM: 0.40,
-  dragMoveThresholdPx: 3
+  dragMoveThresholdPx: 3,
+  symbolWorldUnitMeters: 0.30,
+  symbolMinScalePx: 4,
+  symbolMaxScalePx: 120,
+  symbolMinHitRadiusPx: 12,
+  symbolMaxHitRadiusPx: 44,
+  symbolStrokeDefault: '#0f172a',
+  symbolStrokeSelected: '#2563eb',
+  symbolLabelDefault: '#334155',
+  symbolSelectionFill: 'rgba(37, 99, 235, 0.12)'
 } as const;
 
 /** Paleta y parámetros geométricos de los overlays interactivos de herramientas y muestreo SVD. */

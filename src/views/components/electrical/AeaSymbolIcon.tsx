@@ -10,6 +10,8 @@
 
 import React from 'react';
 import { getSymbolById } from '../../../models/electrical/symbolsLib';
+import { computeCanvasSymbolMetrics } from '../../../models/electrical/electricalCanvasModel';
+import { CAD_ELECTRICAL_STYLES as S } from '../../../config';
 
 interface AeaSymbolIconProps {
   symbolId: string;
@@ -32,7 +34,8 @@ export const AeaSymbolIcon: React.FC<AeaSymbolIconProps> = ({
 }) => {
   const symDef = getSymbolById(symbolId);
   const isTablero = symbolId.includes('tablero') || symbolId.includes('tp') || symbolId.includes('ts') || symbolId.includes('medidor');
-  const viewBox = isTablero ? '-2.2 -1.5 4.4 3.0' : '-1.2 -1.2 2.4 2.4';
+  const iconScale = symDef?.escalaBase ?? 1;
+  const viewBox = isTablero ? '-2.0 -1.6 4.0 3.2' : '-1.2 -1.2 2.4 2.4';
 
   return (
     <svg
@@ -48,12 +51,13 @@ export const AeaSymbolIcon: React.FC<AeaSymbolIconProps> = ({
     >
       {/* Halo de selección */}
       {isSelected && (
-        <circle cx={0} cy={0} r={1.1} fill="rgba(37, 99, 235, 0.15)" stroke="#2563eb" strokeWidth={0.08} />
+        <circle cx={0} cy={0} r={1.1} fill={S.symbolSelectionFill} stroke={S.symbolStrokeSelected} strokeWidth={0.08} />
       )}
 
       {/* Si el símbolo tiene svgContent, lo inyectamos de forma segura dentro del SVG */}
       {symDef?.svgContent ? (
         <g
+          transform={iconScale !== 1 ? `scale(${iconScale})` : undefined}
           dangerouslySetInnerHTML={{ __html: symDef.svgContent }}
           className="text-inherit"
           color={color}
@@ -87,6 +91,7 @@ export const AeaCanvasSymbol: React.FC<{
   rotationDeg?: number;
 }> = ({
   symbolId,
+  zoom,
   isSelected = false,
   elementLabel,
   circuitLabel,
@@ -101,9 +106,14 @@ export const AeaCanvasSymbol: React.FC<{
     symbolId.includes('ts') ||
     symbolId.includes('medidor');
 
-  // Escala visual normalizada para el canvas CAD
-  const scale = 18;
-  const strokeColor = isSelected ? '#2563eb' : '#0f172a';
+  // Escala proporcional al zoom del plano (px/m) y al factor escalaBase propio del símbolo
+  const metrics = computeCanvasSymbolMetrics({
+    zoom,
+    escalaBase: symDef?.escalaBase,
+    isTablero,
+    isSelected
+  });
+  const strokeColor = isSelected ? S.symbolStrokeSelected : S.symbolStrokeDefault;
 
   // Texto a mostrar: si hay formattedLabel (ej: TP_C1_B1, C1_B1, B1), usarlo directamente
   const displayLabel = formattedLabel !== undefined
@@ -112,28 +122,27 @@ export const AeaCanvasSymbol: React.FC<{
 
   return (
     <g className="select-none" transform={`rotate(${rotationDeg})`}>
-      {/* Área de impacto táctil y de ratón ampliada para selección certera en campo */}
-      <circle r={36} fill="#000000" opacity={0} pointerEvents="all" className="cursor-pointer" />
+      {/* Área de impacto táctil y de ratón proporcional al zoom */}
+      <circle r={metrics.hitRadiusPx} fill="transparent" pointerEvents="all" className="cursor-pointer" />
       {isTablero && (
         <rect
-          x={-36}
-          y={-28}
-          width={72}
-          height={56}
-          fill="#000000"
-          opacity={0}
+          x={-metrics.panelHitWidthPx / 2}
+          y={-metrics.panelHitHeightPx / 2}
+          width={metrics.panelHitWidthPx}
+          height={metrics.panelHitHeightPx}
+          fill="transparent"
           pointerEvents="all"
           className="cursor-pointer"
         />
       )}
 
-      {/* Halo de selección punteado discreto para feedback visual claro */}
+      {/* Halo de selección punteado discreto proporcional al zoom */}
       {isSelected && (
         <circle
-          r={22}
-          fill="rgba(37, 99, 235, 0.12)"
-          stroke="#2563eb"
-          strokeWidth={1.5}
+          r={metrics.selectionHaloRadiusPx}
+          fill={S.symbolSelectionFill}
+          stroke={S.symbolStrokeSelected}
+          strokeWidth={1.4}
           strokeDasharray="3 3"
           pointerEvents="none"
         />
@@ -141,9 +150,9 @@ export const AeaCanvasSymbol: React.FC<{
 
       {/* Geometría PURA del símbolo AEA: sin fondos, sin recuadros ni enmarcados */}
       <g
-        transform={`scale(${scale})`}
+        transform={`scale(${metrics.scalePx})`}
         stroke={strokeColor}
-        strokeWidth={isTablero ? 0.12 : isSelected ? 0.10 : 0.08}
+        strokeWidth={metrics.strokeWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
         fill="none"
@@ -159,12 +168,12 @@ export const AeaCanvasSymbol: React.FC<{
       {/* Rótulo identificatorio puro (sin cajas ni fondos), compensado para mantenerse horizontal */}
       {(displayLabel || returnRef) && (
         <text
-          x={16}
-          y={4}
-          transform={`rotate(${-rotationDeg}, 16, 4)`}
-          fontSize={10}
+          x={metrics.labelOffsetX}
+          y={metrics.labelFontSizePx * 0.35}
+          transform={`rotate(${-rotationDeg}, ${metrics.labelOffsetX}, ${metrics.labelFontSizePx * 0.35})`}
+          fontSize={metrics.labelFontSizePx}
           fontWeight="bold"
-          fill={isSelected ? '#2563eb' : '#334155'}
+          fill={isSelected ? S.symbolStrokeSelected : S.symbolLabelDefault}
           className="font-mono select-none pointer-events-none"
         >
           {displayLabel}

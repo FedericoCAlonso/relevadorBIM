@@ -48,6 +48,70 @@ export function shouldInterceptElectricalNodeClick(
   return isInteractionIntercepted && !isConnectingConduit;
 }
 
+export interface CanvasSymbolMetrics {
+  scalePx: number;
+  hitRadiusPx: number;
+  selectionHaloRadiusPx: number;
+  labelOffsetX: number;
+  labelFontSizePx: number;
+  strokeWidth: number;
+  panelHitWidthPx: number;
+  panelHitHeightPx: number;
+}
+
+/**
+ * Calcula las métricas de renderizado en pantalla de un símbolo eléctrico AEA
+ * proporcionalmente al `zoom` del plano (px/m) y al factor `escalaBase` propio
+ * del símbolo en `symbols.json` (ej. llaves de efecto ampliadas para legibilidad).
+ */
+export function computeCanvasSymbolMetrics(params: {
+  zoom: number;
+  escalaBase?: number;
+  isTablero?: boolean;
+  isSelected?: boolean;
+}): CanvasSymbolMetrics {
+  const { zoom, escalaBase = 1, isTablero = false, isSelected = false } = params;
+  const safeZoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 60;
+  const safeFactor = Number.isFinite(escalaBase) && escalaBase > 0 ? escalaBase : 1;
+
+  const baseUnitPx = safeZoom * S.symbolWorldUnitMeters;
+  const scalePx = Number(
+    Math.max(
+      S.symbolMinScalePx,
+      Math.min(S.symbolMaxScalePx, baseUnitPx * safeFactor)
+    ).toFixed(2)
+  );
+  const hitRadiusPx = Number(
+    Math.max(
+      S.symbolMinHitRadiusPx,
+      Math.min(S.symbolMaxHitRadiusPx, baseUnitPx * (isTablero ? 1.85 : 1.45))
+    ).toFixed(2)
+  );
+  const selectionHaloRadiusPx = Number(
+    Math.max(8, baseUnitPx * (isTablero ? 1.55 : 1.18)).toFixed(2)
+  );
+  const labelOffsetX = Number(
+    Math.max(8, baseUnitPx * (isTablero ? 1.45 : 0.92)).toFixed(2)
+  );
+  const labelFontSizePx = Number(
+    Math.max(6.5, Math.min(14, baseUnitPx * 0.56)).toFixed(2)
+  );
+  const strokeWidth = isTablero ? 0.12 : isSelected ? 0.10 : 0.08;
+  const panelHitWidthPx = Number(Math.max(28, baseUnitPx * 3.0).toFixed(2));
+  const panelHitHeightPx = Number(Math.max(20, baseUnitPx * 2.0).toFixed(2));
+
+  return {
+    scalePx,
+    hitRadiusPx,
+    selectionHaloRadiusPx,
+    labelOffsetX,
+    labelFontSizePx,
+    strokeWidth,
+    panelHitWidthPx,
+    panelHitHeightPx
+  };
+}
+
 export interface TerminalBadgeSpec {
   targetText: string;
   specText: string;

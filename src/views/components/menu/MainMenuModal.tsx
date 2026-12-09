@@ -35,7 +35,8 @@ import {
   Smartphone,
   RefreshCw,
   Printer,
-  LayoutGrid
+  LayoutGrid,
+  Table2
 } from 'lucide-react';
 
 interface MainMenuModalProps {
@@ -50,6 +51,7 @@ interface MainMenuModalProps {
   onOpenBatchSelect?: () => void;
   onOpenVoiceAssistant?: () => void;
   onOpenSchematicBuilder?: () => void;
+  onOpenDataGrid?: () => void;
   hasUnderlay?: boolean;
   onLoadUnderlay?: (file: File) => void;
   onStartUnderlayCalibration?: () => void;
@@ -76,6 +78,7 @@ export const MainMenuModal: React.FC<MainMenuModalProps> = ({
   onOpenBatchSelect,
   onOpenVoiceAssistant,
   onOpenSchematicBuilder,
+  onOpenDataGrid,
   hasUnderlay = false,
   onLoadUnderlay,
   onStartUnderlayCalibration,
@@ -384,6 +387,30 @@ export const MainMenuModal: React.FC<MainMenuModalProps> = ({
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
               📤 Salidas Técnicas y Cómputo
             </span>
+
+            {onOpenDataGrid && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenDataGrid();
+                }}
+                className="w-full flex items-center justify-between p-3 bg-indigo-50/70 hover:bg-indigo-100/70 rounded-2xl border border-indigo-200 transition-all text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-indigo-600 text-white rounded-xl shadow-xs">
+                    <Table2 size={16} />
+                  </div>
+                  <div>
+                    <div className="font-bold text-indigo-950">Planilla Rápida de Datos</div>
+                    <div className="text-[11px] text-indigo-700">
+                      Edición tabular inline de ambientes, bocas, cañerías y circuitos
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight size={16} className="text-indigo-400" />
+              </button>
+            )}
 
             <button
               type="button"
