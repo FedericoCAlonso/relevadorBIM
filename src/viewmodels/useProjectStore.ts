@@ -61,12 +61,16 @@ export async function hydrateProjectFromIndexedDb(): Promise<boolean> {
     const currentIsEmpty =
       current.walls.length === 0 &&
       current.electricalElements.length === 0 &&
-      Object.keys(current.underlaySheets || {}).length === 0;
+      Object.keys(current.underlaySheets || {}).length === 0 &&
+      (current.fieldPhotos?.length || 0) === 0;
     const loadedHasMoreUnderlays =
       Object.keys(loaded.underlaySheets || {}).length > Object.keys(current.underlaySheets || {}).length;
+    const loadedHasMorePhotos =
+      (loaded.fieldPhotos?.length || 0) > (current.fieldPhotos?.length || 0);
     const loadedIsNewer = (loaded.meta?.updatedAt || 0) > (current.meta?.updatedAt || 0);
     const sameProjectNeedsRichData =
-      loaded.meta?.id === current.meta?.id && (loadedHasMoreUnderlays || loadedIsNewer);
+      loaded.meta?.id === current.meta?.id &&
+      (loadedHasMoreUnderlays || loadedHasMorePhotos || loadedIsNewer);
 
     if (currentIsEmpty || sameProjectNeedsRichData || loadedIsNewer) {
       const migrated = migrateLoadedProject(loaded);

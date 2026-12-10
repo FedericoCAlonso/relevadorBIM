@@ -14,6 +14,7 @@ import { deriveConduitConductors } from '../../models/electrical/electricalCondu
 import { generatePresumedConduits } from '../../models/electrical/presumedConduitGenerator';
 import { isConduitPresumed } from '../../models/electrical/electricalStandards';
 import { buildDefaultPanelsAndCircuits } from '../../models/architecture/projectMigration';
+import { pruneFieldPhotosForTarget } from '../../models/surveying/FieldPhoto';
 import type { ElectricalSlice, StoreGet, StoreSet } from './storeTypes';
 
 export function createElectricalSlice(set: StoreSet, get: StoreGet): ElectricalSlice {
@@ -72,6 +73,11 @@ export function createElectricalSlice(set: StoreSet, get: StoreGet): ElectricalS
             ...state.project,
             electricalElements: synced.updatedElements,
             conduits: synced.updatedConduits,
+            fieldPhotos: pruneFieldPhotosForTarget(
+              state.project.fieldPhotos,
+              'electrical_element',
+              elementId
+            ),
             meta: { ...state.project.meta, updatedAt: Date.now() }
           },
           selectedEntity: state.selectedEntity?.id === elementId ? null : state.selectedEntity,
@@ -635,6 +641,11 @@ export function createElectricalSlice(set: StoreSet, get: StoreGet): ElectricalS
             panels: remainingPanels,
             electricalElements: synced.updatedElements,
             conduits: synced.updatedConduits,
+            fieldPhotos: pruneFieldPhotosForTarget(
+              state.project.fieldPhotos,
+              'panel',
+              panelId
+            ),
             circuits: state.project.circuits.map((c) => ({
               ...c,
               panelId: c.panelId === panelId ? fallbackPanelId : c.panelId,

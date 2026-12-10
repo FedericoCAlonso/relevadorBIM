@@ -161,6 +161,7 @@ export function migrateLoadedProject(project: BuildingProject): BuildingProject 
     electricalElements: migratedElements,
     materialCatalog: project.materialCatalog || createDefaultMaterialCatalog(),
     underlaySheets: project.underlaySheets || {},
+    fieldPhotos: Array.isArray(project.fieldPhotos) ? project.fieldPhotos : [],
     dimensions: Array.isArray(project.dimensions) ? project.dimensions : []
   };
 }

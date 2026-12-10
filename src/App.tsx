@@ -93,6 +93,11 @@ const UnderlayCalibrationModal = lazy(() =>
 const UnderlayAdjustModal = lazy(() =>
   import('./views/components/underlay/UnderlayAdjustModal').then((m) => ({ default: m.UnderlayAdjustModal }))
 );
+const PlanCameraCaptureModal = lazy(() =>
+  import('./views/components/underlay/PlanCameraCaptureModal').then((m) => ({
+    default: m.PlanCameraCaptureModal
+  }))
+);
 const VoiceAssistantModal = lazy(() =>
   import('./views/components/nlp/VoiceAssistantModal').then((m) => ({ default: m.VoiceAssistantModal }))
 );
@@ -274,6 +279,7 @@ export function App() {
   const [showBatchSelectModal, setShowBatchSelectModal] = useState(false);
   const [showBulkEditModal, setShowBulkEditModal] = useState(false);
   const [showVerticalPortalModal, setShowVerticalPortalModal] = useState(false);
+  const [showPlanCameraCaptureModal, setShowPlanCameraCaptureModal] = useState(false);
   const [editingSpaceId, setEditingSpaceId] = useState<string | null>(null);
 
   // Entidades eléctricas seleccionadas para modales
@@ -320,6 +326,7 @@ export function App() {
           showSettingsModal ||
           showExportModal ||
           showBlueprintPrintModal ||
+          showPlanCameraCaptureModal ||
           showTeeModal ||
           showOpeningModal ||
           (showElementModal && selectedElectricalElement) ||
@@ -1190,6 +1197,7 @@ export function App() {
             onOpenDataGrid={() => setShowDataGridModal(true)}
             hasUnderlay={Boolean(activeUnderlay)}
             onLoadUnderlay={handleLoadUnderlayFile}
+            onOpenPlanCameraCapture={() => setShowPlanCameraCaptureModal(true)}
             onStartUnderlayCalibration={startUnderlayCalibration}
             onOpenAdjustUnderlay={openUnderlayAdjustModal}
             onRemoveUnderlay={removeUnderlaySheet}
@@ -1231,6 +1239,14 @@ export function App() {
             isTransforming={isTransformingUnderlay}
             onClose={closeUnderlayAdjustModal}
             onApply={applyUnderlayAdjustments}
+          />
+        )}
+
+        {showPlanCameraCaptureModal && (
+          <PlanCameraCaptureModal
+            isOpen={showPlanCameraCaptureModal}
+            onClose={() => setShowPlanCameraCaptureModal(false)}
+            onPlanReady={handleLoadUnderlayFile}
           />
         )}
       </Suspense>

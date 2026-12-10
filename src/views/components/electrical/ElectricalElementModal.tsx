@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { isTerminalReference } from '../../../models/electrical/electricalBranch';
 import { createConductorsForTerminal } from '../../../models/electrical/electricalStandards';
+import { FieldPhotoGallery } from '../common/FieldPhotoGallery';
 
 interface ElectricalElementModalProps {
   element: ElectricalElement | null;
@@ -939,6 +940,17 @@ export const ElectricalElementModal: React.FC<ElectricalElementModalProps> = ({
                 ))}
               </div>
             )}
+          </div>
+
+          {/* 6b. Evidencia Fotográfica de Campo */}
+          <div className="space-y-2 p-3 bg-slate-50 border border-slate-200 rounded-2xl">
+            <label className="block font-bold text-slate-700">Evidencia Fotográfica</label>
+            <FieldPhotoGallery
+              targetType="electrical_element"
+              targetId={element.id}
+              levelId={element.levelId}
+              compact={false}
+            />
           </div>
 
           {/* 7. Notas de Relevamiento */}

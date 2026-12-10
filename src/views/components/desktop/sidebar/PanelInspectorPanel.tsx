@@ -18,6 +18,9 @@ import {
   NumericPresetField,
   SegmentedControl
 } from '../../common/InspectorPrimitives';
+import { FieldPhotoGallery } from '../../common/FieldPhotoGallery';
+import { useProjectStore } from '../../../../viewmodels/useProjectStore';
+import { getFieldPhotosForTarget } from '../../../../models/surveying/FieldPhoto';
 
 const PANEL_TYPE_OPTIONS: ReadonlyArray<{ readonly id: Panel['type']; readonly label: string }> = [
   { id: 'principal', label: 'Principal (TP)' },
@@ -38,6 +41,8 @@ interface PanelInspectorPanelProps {
 export const PanelInspectorPanel: React.FC<PanelInspectorPanelProps> = React.memo(
   ({ panel, circuits, onUpdatePanel, onDeletePanel, onOpenCircuitsModal, onClose }) => {
     const panelCircuits = circuits.filter((c) => c.panelId === panel.id);
+    const fieldPhotos = useProjectStore((s) => s.project.fieldPhotos);
+    const photoCount = getFieldPhotosForTarget(fieldPhotos, 'panel', panel.id).length;
 
     const handleDelete = async () => {
       const ok = await confirmAction({
@@ -152,6 +157,17 @@ export const PanelInspectorPanel: React.FC<PanelInspectorPanelProps> = React.mem
               <Zap size={11} className="text-amber-400" />
             </button>
           )}
+        </InspectorSection>
+
+        <InspectorSection
+          title="Evidencia Fotográfica"
+          badge={photoCount > 0 ? `${photoCount}` : undefined}
+        >
+          <FieldPhotoGallery
+            targetType="panel"
+            targetId={panel.id}
+            levelId={panel.levelId}
+          />
         </InspectorSection>
       </InspectorShell>
     );

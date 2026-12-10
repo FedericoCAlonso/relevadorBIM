@@ -10,9 +10,15 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useElectricalReportViewModel } from '../../../viewmodels/useElectricalReportViewModel';
 import type { CircuitCalculationReportRow } from '../../../viewmodels/useElectricalReportViewModel';
+import { useProjectStore } from '../../../viewmodels/useProjectStore';
+import {
+  FIELD_PHOTO_TARGET_META,
+  formatPhotoByteSize,
+  groupFieldPhotosForReport
+} from '../../../models/surveying/FieldPhoto';
 import {
   INSTALLATION_METHODS,
   type InstallationMethodCode,
@@ -28,7 +34,8 @@ import {
   Info,
   ChevronDown,
   ChevronUp,
-  Cpu
+  Cpu,
+  Camera
 } from 'lucide-react';
 
 interface ElectricalReportModalProps {
@@ -52,7 +59,11 @@ export const ElectricalReportModal: React.FC<ElectricalReportModalProps> = ({ is
     exportReportCsv
   } = useElectricalReportViewModel();
 
-  const [activeTab, setActiveTab] = useState<'schedule' | 'catalogs'>('schedule');
+  const project = useProjectStore((s) => s.project);
+  const photoGroups = useMemo(() => groupFieldPhotosForReport(project), [project]);
+  const totalPhotosCount = project.fieldPhotos?.length || 0;
+
+  const [activeTab, setActiveTab] = useState<'schedule' | 'catalogs' | 'photos'>('schedule');
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -183,6 +194,19 @@ export const ElectricalReportModal: React.FC<ElectricalReportModalProps> = ({ is
           >
             <Sliders size={15} />
             <span>Fabricante de Cables y Parámetros ({availableCatalogs.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('photos')}
+            className={`py-2.5 px-4 font-bold border-b-2 transition-all flex items-center gap-1.5 ${
+              activeTab === 'photos'
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Camera size={15} />
+            <span>Anexo Fotográfico ({totalPhotosCount})</span>
           </button>
         </div>
 
@@ -463,6 +487,62 @@ export const ElectricalReportModal: React.FC<ElectricalReportModalProps> = ({ is
                   </table>
                 </div>
               </div>
+            </div>
+          )}
+
+          {activeTab === 'photos' && (
+            <div className="space-y-4">
+              {photoGroups.length === 0 ? (
+                <div className="p-8 bg-slate-50 border border-dashed border-slate-300 rounded-2xl text-center text-slate-500 space-y-1">
+                  <Camera size={24} className="mx-auto text-slate-400" />
+                  <p className="font-bold text-slate-700">Sin fotografías adjuntas todavía</p>
+                  <p className="text-[11px]">
+                    Podés capturar fotos de evidencia directamente desde el inspector de cualquier Boca, Tablero o Ambiente.
+                  </p>
+                </div>
+              ) : (
+                photoGroups.map((group) => (
+                  <div
+                    key={`${group.targetType}:${group.targetId}`}
+                    className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5 break-inside-avoid"
+                  >
+                    <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full mr-2">
+                          {FIELD_PHOTO_TARGET_META[group.targetType].label}
+                        </span>
+                        <span className="font-bold text-slate-900 text-xs">{group.targetLabel}</span>
+                      </div>
+                      <span className="text-[10px] text-slate-500">
+                        {group.levelName} · {group.photos.length} foto(s)
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {group.photos.map((photo) => (
+                        <figure
+                          key={photo.id}
+                          className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs"
+                        >
+                          <img
+                            src={photo.imageDataUrl}
+                            alt={photo.caption || group.targetLabel}
+                            className="w-full h-40 object-cover bg-slate-900"
+                          />
+                          <figcaption className="p-2 space-y-0.5">
+                            <div className="text-[11px] font-semibold text-slate-800 truncate">
+                              {photo.caption || 'Sin epígrafe'}
+                            </div>
+                            <div className="text-[9px] text-slate-400 font-mono">
+                              {new Date(photo.createdAt).toLocaleDateString()} · {formatPhotoByteSize(photo.sizeBytes)}
+                            </div>
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           )}
         </div>

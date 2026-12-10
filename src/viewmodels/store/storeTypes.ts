@@ -32,6 +32,7 @@ import type {
 } from '../../models/electrical/ElectricalModel';
 import type { OpeningTypeDefinition } from '../../models/architecture/openingPresets';
 import type { UnderlaySheet } from '../../models/underlay/UnderlaySheet';
+import type { FieldPhotoAttachment } from '../../models/surveying/FieldPhoto';
 import type { DimensionLine } from '../../models/architecture/DimensionLine';
 import type { StructuralColumn, StructuralBeam } from '../../models/architecture/StructuralElement';
 import type { VerticalPortal } from '../../models/architecture/VerticalPortal';
@@ -134,6 +135,10 @@ export interface SelectionAndCatalogSlice {
   setUnderlaySheet: (levelId: string, sheet: UnderlaySheet) => void;
   updateUnderlaySheet: (levelId: string, updates: Partial<UnderlaySheet>) => void;
   removeUnderlaySheet: (levelId: string) => void;
+
+  addFieldPhoto: (photo: Omit<FieldPhotoAttachment, 'id' | 'createdAt'>) => string;
+  updateFieldPhotoCaption: (photoId: string, caption: string) => void;
+  deleteFieldPhoto: (photoId: string) => void;
 }
 
 export interface ArchitectureSlice {

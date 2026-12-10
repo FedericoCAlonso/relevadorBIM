@@ -71,9 +71,13 @@ function getLocalStorage(): Storage | null {
 
 export const RELEVADOR_BIM_LOCAL_STORAGE_KEY = 'relevadorbim_offline_project_v1';
 
-function serializeCompactProjectForStorage(project: BuildingProject, stripUnderlayImages: boolean): string {
-  const projectToStore = stripUnderlayImages && project.underlaySheets
-    ? { ...project, underlaySheets: {} }
+function serializeCompactProjectForStorage(project: BuildingProject, stripHeavyImages: boolean): string {
+  const projectToStore = stripHeavyImages
+    ? {
+        ...project,
+        underlaySheets: {},
+        fieldPhotos: []
+      }
     : project;
   return JSON.stringify({
     app: 'RelevadorBIM',

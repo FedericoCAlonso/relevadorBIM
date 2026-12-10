@@ -57,6 +57,9 @@ import {
   SegmentedControl,
   type InspectorTabItem
 } from '../common/InspectorPrimitives';
+import { FieldPhotoGallery } from '../common/FieldPhotoGallery';
+import { useProjectStore } from '../../../viewmodels/useProjectStore';
+import { getFieldPhotosForTarget } from '../../../models/surveying/FieldPhoto';
 
 type SpaceInspectorTab = 'datos' | 'medidas';
 
@@ -96,6 +99,8 @@ export const SpaceInspectorPanel: React.FC<SpaceInspectorPanelProps> = React.mem
     onClose
   }) => {
     const [activeTab, setActiveTab] = useState<SpaceInspectorTab>('datos');
+    const fieldPhotos = useProjectStore((s) => s.project.fieldPhotos);
+    const photoCount = getFieldPhotosForTarget(fieldPhotos, 'space', space.id).length;
 
     const metrics = calculateSpaceMetrics(space, verticesMap, wallsMap);
     const isOpenAir = isSpaceOpenAir(space);
@@ -223,6 +228,17 @@ export const SpaceInspectorPanel: React.FC<SpaceInspectorPanelProps> = React.mem
                 />
               </InspectorSection>
             )}
+
+            <InspectorSection
+              title="Evidencia Fotográfica"
+              badge={photoCount > 0 ? `${photoCount}` : undefined}
+            >
+              <FieldPhotoGallery
+                targetType="space"
+                targetId={space.id}
+                levelId={space.levelId}
+              />
+            </InspectorSection>
 
             {!isOpenAir && !isVoid && (
               <button

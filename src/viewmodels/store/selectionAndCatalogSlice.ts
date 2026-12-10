@@ -9,11 +9,12 @@
  */
 
 import { createDefaultMaterialCatalog } from '../../models/electrical/electricalStandards';
-import type {
-  SelectedEntity,
-  SelectionAndCatalogSlice,
-  StoreGet,
-  StoreSet
+import {
+  generateUniqueId,
+  type SelectedEntity,
+  type SelectionAndCatalogSlice,
+  type StoreGet,
+  type StoreSet
 } from './storeTypes';
 
 export function createSelectionAndCatalogSlice(
@@ -297,6 +298,46 @@ export function createSelectionAndCatalogSlice(
             meta: { ...state.project.meta, updatedAt: Date.now() }
           }
         };
-      })
+      }),
+
+    addFieldPhoto: (photoInput) => {
+      const id = generateUniqueId('photo');
+      const now = Date.now();
+      set((state) => ({
+        project: {
+          ...state.project,
+          fieldPhotos: [
+            ...(state.project.fieldPhotos || []),
+            {
+              ...photoInput,
+              id,
+              createdAt: now
+            }
+          ],
+          meta: { ...state.project.meta, updatedAt: now }
+        }
+      }));
+      return id;
+    },
+
+    updateFieldPhotoCaption: (photoId, caption) =>
+      set((state) => ({
+        project: {
+          ...state.project,
+          fieldPhotos: (state.project.fieldPhotos || []).map((p) =>
+            p.id === photoId ? { ...p, caption } : p
+          ),
+          meta: { ...state.project.meta, updatedAt: Date.now() }
+        }
+      })),
+
+    deleteFieldPhoto: (photoId) =>
+      set((state) => ({
+        project: {
+          ...state.project,
+          fieldPhotos: (state.project.fieldPhotos || []).filter((p) => p.id !== photoId),
+          meta: { ...state.project.meta, updatedAt: Date.now() }
+        }
+      }))
   };
 }

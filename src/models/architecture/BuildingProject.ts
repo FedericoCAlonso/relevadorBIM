@@ -27,6 +27,7 @@ import type {
   CableManufacturerCatalog
 } from '../electrical/cableManufacturerCatalog';
 import { type UnderlaySheet } from '../underlay/UnderlaySheet';
+import { type FieldPhotoAttachment } from '../surveying/FieldPhoto';
 import { type DimensionLine } from './DimensionLine';
 import { type StructuralColumn, type StructuralBeam } from './StructuralElement';
 
@@ -81,6 +82,7 @@ export interface BuildingProject {
   panels: Panel[];
   materialCatalog?: ProjectMaterialCatalog; // Catálogo abierto de materiales de este proyecto
   underlaySheets?: Record<string, UnderlaySheet>; // Láminas de fondo por nivel (levelId -> UnderlaySheet)
+  fieldPhotos?: FieldPhotoAttachment[]; // Evidencia fotográfica de campo vinculada a bocas, tableros y ambientes
   dimensions?: DimensionLine[]; // Cotas métricas libres en el plano
   electricalSettings?: ElectricalCalculationSettings; // Configuración de cálculo eléctrico y catálogos de cables
 }
@@ -185,6 +187,7 @@ export function createEmptyProject(name = 'Nuevo Relevamiento'): BuildingProject
     panels: defaultPanels,
     materialCatalog: createDefaultMaterialCatalog(),
     underlaySheets: {},
+    fieldPhotos: [],
     dimensions: []
   };
 }

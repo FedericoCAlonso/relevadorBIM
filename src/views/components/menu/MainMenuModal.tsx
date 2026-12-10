@@ -36,7 +36,8 @@ import {
   RefreshCw,
   Printer,
   LayoutGrid,
-  Table2
+  Table2,
+  Camera
 } from 'lucide-react';
 
 interface MainMenuModalProps {
@@ -54,6 +55,7 @@ interface MainMenuModalProps {
   onOpenDataGrid?: () => void;
   hasUnderlay?: boolean;
   onLoadUnderlay?: (file: File) => void;
+  onOpenPlanCameraCapture?: () => void;
   onStartUnderlayCalibration?: () => void;
   onOpenAdjustUnderlay?: () => void;
   onRemoveUnderlay?: () => void;
@@ -81,6 +83,7 @@ export const MainMenuModal: React.FC<MainMenuModalProps> = ({
   onOpenDataGrid,
   hasUnderlay = false,
   onLoadUnderlay,
+  onOpenPlanCameraCapture,
   onStartUnderlayCalibration,
   onOpenAdjustUnderlay,
   onRemoveUnderlay,
@@ -327,6 +330,30 @@ export const MainMenuModal: React.FC<MainMenuModalProps> = ({
               </div>
               <ChevronRight size={16} className="text-slate-400" />
             </button>
+
+            {onOpenPlanCameraCapture && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenPlanCameraCapture();
+                }}
+                className="w-full flex items-center justify-between p-3 bg-sky-50/70 hover:bg-sky-100/70 rounded-2xl border border-sky-200 transition-all text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-sky-600 text-white rounded-xl shadow-xs">
+                    <Camera size={16} />
+                  </div>
+                  <div>
+                    <div className="font-bold text-sky-950">Fotografiar Plano / Croquis</div>
+                    <div className="text-[11px] text-sky-700">
+                      Cámara con corrección de perspectiva (4 esquinas → Calco)
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight size={16} className="text-sky-400" />
+              </button>
+            )}
 
             {hasUnderlay && (
               <div className="space-y-1.5 pt-1">

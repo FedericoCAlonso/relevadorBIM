@@ -33,6 +33,7 @@ import { getRecommendedIPForCover } from '../../../models/electrical/electricalS
 import { calculateSpaceWallReferences } from '../../../models/architecture/spaceWallReference';
 import { useWallElevationStore } from '../../../viewmodels/useWallElevationViewModel';
 import { useCeilingPlanStore } from '../../../viewmodels/useCeilingPlanViewModel';
+import { FieldPhotoGallery } from '../common/FieldPhotoGallery';
 import {
   X,
   Building2,
@@ -697,6 +698,17 @@ export const SpaceEditModal: React.FC<SpaceEditModalProps> = ({
             </div>
           </div>
         )}
+
+        {/* Evidencia Fotográfica del Ambiente */}
+        <div className="space-y-2 p-3 bg-slate-50 border border-slate-200 rounded-2xl">
+          <span className="block text-xs font-bold text-slate-700">EVIDENCIA FOTOGRÁFICA</span>
+          <FieldPhotoGallery
+            targetType="space"
+            targetId={space.id}
+            levelId={space.levelId}
+            compact={false}
+          />
+        </div>
 
         {/* Acceso a Vista de Cielorraso Reflejado (RCP) */}
         {resolvedCoverType !== 'descubierto' && resolvedCoverType !== 'vacio' && (

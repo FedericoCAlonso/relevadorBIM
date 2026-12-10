@@ -40,6 +40,8 @@ import {
   SegmentedControl,
   type InspectorTabItem
 } from '../../common/InspectorPrimitives';
+import { FieldPhotoGallery } from '../../common/FieldPhotoGallery';
+import { getFieldPhotosForTarget } from '../../../../models/surveying/FieldPhoto';
 
 type ElementInspectorTab = 'general' | 'transito' | 'mediciones';
 
@@ -63,6 +65,11 @@ export const ElectricalElementInspectorPanel: React.FC<ElectricalElementInspecto
 
     const attributes = selectedElectricalElement.attributes || [];
     const passingIds = selectedElectricalElement.passingCircuitIds || [];
+    const photoCount = getFieldPhotosForTarget(
+      project.fieldPhotos,
+      'electrical_element',
+      selectedElectricalElement.id
+    ).length;
     const isSocket =
       selectedElectricalElement.symbolId.includes('toma') ||
       selectedElectricalElement.symbolId.includes('enchufe');
@@ -70,7 +77,7 @@ export const ElectricalElementInspectorPanel: React.FC<ElectricalElementInspecto
     const tabs: readonly InspectorTabItem<ElementInspectorTab>[] = [
       { id: 'general', label: 'General' },
       { id: 'transito', label: 'Tránsito', badge: passingIds.length },
-      { id: 'mediciones', label: 'Mediciones', badge: attributes.length }
+      { id: 'mediciones', label: 'Datos y Fotos', badge: attributes.length + photoCount }
     ];
 
     const handleFlipWallSide = () => {
@@ -488,6 +495,17 @@ export const ElectricalElementInspectorPanel: React.FC<ElectricalElementInspecto
                 <Plus size={12} />
                 <span>Agregar Medición Libre</span>
               </button>
+            </InspectorSection>
+
+            <InspectorSection
+              title="Evidencia Fotográfica"
+              badge={photoCount > 0 ? `${photoCount}` : undefined}
+            >
+              <FieldPhotoGallery
+                targetType="electrical_element"
+                targetId={selectedElectricalElement.id}
+                levelId={selectedElectricalElement.levelId}
+              />
             </InspectorSection>
 
             <InspectorSection title="Notas de Relevamiento">

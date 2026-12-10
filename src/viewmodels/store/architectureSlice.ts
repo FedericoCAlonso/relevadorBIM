@@ -23,6 +23,7 @@ import type { Space } from '../../models/architecture/Space';
 import { findEnclosedCycles } from '../../models/architecture/Space';
 import { translateSpace } from '../../models/architecture/SpaceMoveEngine';
 import { deleteSpaceFromProject } from '../../models/architecture/SpaceDeleteEngine';
+import { pruneFieldPhotosForTarget } from '../../models/surveying/FieldPhoto';
 import { materializeSchematicIntoProject } from '../../models/surveying/SchematicBuilder';
 import { applyRelativeReferencePosition } from '../../models/surveying/RelativeReferenceEngine';
 import { resizeSpaceOrthogonal as resizeSpaceOrthogonalHelper } from '../../models/architecture/SpaceOrthogonalResize';
@@ -1406,8 +1407,12 @@ export function createArchitectureSlice(set: StoreSet, get: StoreGet): Architect
     deleteSpace: (spaceId) => {
       const { project, selectedEntity, selectedEntities } = get();
       const result = deleteSpaceFromProject(spaceId, project);
+      const nextProject = {
+        ...result.project,
+        fieldPhotos: pruneFieldPhotosForTarget(result.project.fieldPhotos, 'space', spaceId)
+      };
       set({
-        project: result.project,
+        project: nextProject,
         selectedEntity: selectedEntity?.id === spaceId ? null : selectedEntity,
         selectedEntities: selectedEntities.filter(
           (e) => e.id !== spaceId && !result.deletedWallIds.includes(e.id)
