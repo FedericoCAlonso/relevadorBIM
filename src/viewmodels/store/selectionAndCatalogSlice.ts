@@ -10,6 +10,12 @@
 
 import { createDefaultMaterialCatalog } from '../../models/electrical/electricalStandards';
 import {
+  createDefaultLayerVisibility,
+  resolveCanvasLayerPreset,
+  setCanvasLayerVisibilityFlag,
+  toggleCanvasLayerVisibility
+} from '../../models/cad/CanvasLayerVisibility';
+import {
   generateUniqueId,
   type SelectedEntity,
   type SelectionAndCatalogSlice,
@@ -27,10 +33,54 @@ export function createSelectionAndCatalogSlice(
     isMultiSelectMode: false,
     activeAnchorVertexId: null,
     showDimensions: true,
+    layerVisibility: createDefaultLayerVisibility(),
     labelDisplayMode: 'full',
 
-    setShowDimensions: (show) => set({ showDimensions: show }),
-    toggleDimensions: () => set((state) => ({ showDimensions: !state.showDimensions })),
+    setShowDimensions: (show) =>
+      set((state) => ({
+        showDimensions: show,
+        layerVisibility: setCanvasLayerVisibilityFlag(state.layerVisibility, 'dimensions', show)
+      })),
+    toggleDimensions: () =>
+      set((state) => {
+        const nextShow = !state.showDimensions;
+        return {
+          showDimensions: nextShow,
+          layerVisibility: setCanvasLayerVisibilityFlag(state.layerVisibility, 'dimensions', nextShow)
+        };
+      }),
+    toggleCanvasLayer: (layerId) =>
+      set((state) => {
+        const nextVisibility = toggleCanvasLayerVisibility(state.layerVisibility, layerId);
+        return {
+          layerVisibility: nextVisibility,
+          showDimensions: nextVisibility.dimensions
+        };
+      }),
+    setCanvasLayerVisibility: (layerId, visible) =>
+      set((state) => {
+        const nextVisibility = setCanvasLayerVisibilityFlag(state.layerVisibility, layerId, visible);
+        return {
+          layerVisibility: nextVisibility,
+          showDimensions: nextVisibility.dimensions
+        };
+      }),
+    applyCanvasLayerPreset: (presetId) =>
+      set(() => {
+        const nextVisibility = resolveCanvasLayerPreset(presetId);
+        return {
+          layerVisibility: nextVisibility,
+          showDimensions: nextVisibility.dimensions
+        };
+      }),
+    resetCanvasLayers: () =>
+      set(() => {
+        const nextVisibility = createDefaultLayerVisibility();
+        return {
+          layerVisibility: nextVisibility,
+          showDimensions: nextVisibility.dimensions
+        };
+      }),
     setLabelDisplayMode: (labelDisplayMode) => set({ labelDisplayMode }),
     setMultiSelectMode: (active) => set({ isMultiSelectMode: active }),
     toggleMultiSelectMode: () => set((state) => ({ isMultiSelectMode: !state.isMultiSelectMode })),

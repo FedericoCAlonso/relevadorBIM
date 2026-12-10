@@ -21,10 +21,20 @@ import {
 } from '../../../../models/underlay/UnderlaySheet';
 import type { WallVertex } from '../../../../models/architecture/Wall';
 import { getSymbolById } from '../../../../models/electrical/symbolsLib';
+import type {
+  CanvasLayerKey,
+  CanvasLayerPresetId,
+  CanvasLayerVisibility
+} from '../../../../models/cad/CanvasLayerVisibility';
+import { CanvasLayersPopover } from './CanvasLayersPopover';
 
 interface CanvasFloatingControlsProps {
   isDesktop: boolean;
   showDimensions: boolean;
+  layerVisibility: CanvasLayerVisibility;
+  onToggleCanvasLayer: (layerId: CanvasLayerKey) => void;
+  onApplyCanvasLayerPreset: (presetId: CanvasLayerPresetId) => void;
+  onResetCanvasLayers: () => void;
   isAddingDimension: boolean;
   isArchitectureLocked: boolean;
   isSnapEnabled: boolean;
@@ -56,6 +66,10 @@ export const CanvasFloatingControls: React.FC<CanvasFloatingControlsProps> = Rea
   ({
     isDesktop,
     showDimensions,
+    layerVisibility,
+    onToggleCanvasLayer,
+    onApplyCanvasLayerPreset,
+    onResetCanvasLayers,
     isAddingDimension,
     isArchitectureLocked,
     isSnapEnabled,
@@ -113,6 +127,16 @@ export const CanvasFloatingControls: React.FC<CanvasFloatingControlsProps> = Rea
           >
             <Maximize2 size={16} />
           </button>
+          <CanvasLayersPopover
+            isDesktop={true}
+            layerVisibility={layerVisibility}
+            hasUnderlay={Boolean(underlaySheet)}
+            isUnderlayVisible={Boolean(underlaySheet?.visible)}
+            onToggleCanvasLayer={onToggleCanvasLayer}
+            onApplyCanvasLayerPreset={onApplyCanvasLayerPreset}
+            onResetCanvasLayers={onResetCanvasLayers}
+            onToggleUnderlayVisibility={onToggleUnderlayVisibility}
+          />
           <button
             type="button"
             onClick={onToggleDimensions}
@@ -294,6 +318,17 @@ export const CanvasFloatingControls: React.FC<CanvasFloatingControlsProps> = Rea
           >
             <Maximize2 size={18} />
           </button>
+
+          <CanvasLayersPopover
+            isDesktop={false}
+            layerVisibility={layerVisibility}
+            hasUnderlay={Boolean(underlaySheet)}
+            isUnderlayVisible={Boolean(underlaySheet?.visible)}
+            onToggleCanvasLayer={onToggleCanvasLayer}
+            onApplyCanvasLayerPreset={onApplyCanvasLayerPreset}
+            onResetCanvasLayers={onResetCanvasLayers}
+            onToggleUnderlayVisibility={onToggleUnderlayVisibility}
+          />
 
           {onToggleLockArchitecture && (
             <button

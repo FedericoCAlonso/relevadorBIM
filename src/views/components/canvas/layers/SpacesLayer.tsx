@@ -27,6 +27,7 @@ interface SpacesLayerProps {
   spaces: Space[];
   verticesMap: Map<string, WallVertex>;
   wallsMap: Map<string, Wall>;
+  showLabels?: boolean;
   zoom: number;
   selectedSpaceId: string | null;
   /** Ambiente sobre el que se está trazando un alero, o null si no hay trazado activo. */
@@ -53,6 +54,7 @@ export const SpacesLayer: React.FC<SpacesLayerProps> = React.memo(
     spaces,
     verticesMap,
     wallsMap,
+    showLabels = true,
     zoom,
     selectedSpaceId,
     overhangTargetSpaceId,
@@ -385,12 +387,16 @@ export const SpacesLayer: React.FC<SpacesLayerProps> = React.memo(
               );
             })()}
 
-            <text x={centroid.x * zoom} y={centroid.y * zoom - 6} textAnchor="middle" className="text-xs font-bold fill-slate-700 pointer-events-none select-none" fontSize={12}>
-              {space.name}
-            </text>
-            <text x={centroid.x * zoom} y={centroid.y * zoom + 12} textAnchor="middle" className="text-[10px] font-mono fill-slate-500 pointer-events-none select-none" fontSize={10}>
-              {getSpaceInfoLabel(space, kind, area, partialProjection)}
-            </text>
+            {showLabels && (
+              <>
+                <text x={centroid.x * zoom} y={centroid.y * zoom - 6} textAnchor="middle" className="text-xs font-bold fill-slate-700 pointer-events-none select-none" fontSize={12}>
+                  {space.name}
+                </text>
+                <text x={centroid.x * zoom} y={centroid.y * zoom + 12} textAnchor="middle" className="text-[10px] font-mono fill-slate-500 pointer-events-none select-none" fontSize={10}>
+                  {getSpaceInfoLabel(space, kind, area, partialProjection)}
+                </text>
+              </>
+            )}
 
             {/* Pastilla contextual de acciones rápidas (Mover / Borrar) al seleccionar ambiente */}
             {isSelected && !isDrawingTarget && (

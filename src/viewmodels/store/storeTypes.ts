@@ -33,6 +33,11 @@ import type {
 import type { OpeningTypeDefinition } from '../../models/architecture/openingPresets';
 import type { UnderlaySheet } from '../../models/underlay/UnderlaySheet';
 import type { FieldPhotoAttachment } from '../../models/surveying/FieldPhoto';
+import type {
+  CanvasLayerKey,
+  CanvasLayerPresetId,
+  CanvasLayerVisibility
+} from '../../models/cad/CanvasLayerVisibility';
 import type { DimensionLine } from '../../models/architecture/DimensionLine';
 import type { StructuralColumn, StructuralBeam } from '../../models/architecture/StructuralElement';
 import type { VerticalPortal } from '../../models/architecture/VerticalPortal';
@@ -107,6 +112,7 @@ export interface SelectionAndCatalogSlice {
   isMultiSelectMode: boolean;
   activeAnchorVertexId: string | null;
   showDimensions: boolean;
+  layerVisibility: CanvasLayerVisibility;
   labelDisplayMode: LabelDisplayMode;
 
   setSelectedEntity: (entity: SelectedEntity | null) => void;
@@ -119,6 +125,10 @@ export interface SelectionAndCatalogSlice {
 
   setShowDimensions: (show: boolean) => void;
   toggleDimensions: () => void;
+  toggleCanvasLayer: (layerId: CanvasLayerKey) => void;
+  setCanvasLayerVisibility: (layerId: CanvasLayerKey, visible: boolean) => void;
+  applyCanvasLayerPreset: (presetId: CanvasLayerPresetId) => void;
+  resetCanvasLayers: () => void;
   setLabelDisplayMode: (mode: LabelDisplayMode) => void;
   setMultiSelectMode: (active: boolean) => void;
   toggleMultiSelectMode: () => void;

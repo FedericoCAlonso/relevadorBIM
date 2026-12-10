@@ -89,6 +89,7 @@ export const AeaCanvasSymbol: React.FC<{
   formattedLabel?: string;
   returnRef?: string;
   rotationDeg?: number;
+  showLabel?: boolean;
 }> = ({
   symbolId,
   zoom,
@@ -97,7 +98,8 @@ export const AeaCanvasSymbol: React.FC<{
   circuitLabel,
   formattedLabel,
   returnRef,
-  rotationDeg = 0
+  rotationDeg = 0,
+  showLabel = true
 }) => {
   const symDef = getSymbolById(symbolId);
   const isTablero =
@@ -166,7 +168,7 @@ export const AeaCanvasSymbol: React.FC<{
       </g>
 
       {/* Rótulo identificatorio puro (sin cajas ni fondos), compensado para mantenerse horizontal */}
-      {(displayLabel || returnRef) && (
+      {showLabel && (displayLabel || returnRef) && (
         <text
           x={metrics.labelOffsetX}
           y={metrics.labelFontSizePx * 0.35}

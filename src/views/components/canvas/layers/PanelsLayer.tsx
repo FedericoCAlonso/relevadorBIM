@@ -19,6 +19,7 @@ interface PanelsLayerProps {
   circuits: Circuit[];
   walls: Wall[];
   verticesMap: Map<string, WallVertex>;
+  showLabels?: boolean;
   zoom: number;
   selectedPanelIds: ReadonlySet<string>;
   pendingConduitStartId: string | null;
@@ -47,6 +48,7 @@ export const PanelsLayer: React.FC<PanelsLayerProps> = React.memo(
     circuits,
     walls,
     verticesMap,
+    showLabels = true,
     zoom,
     selectedPanelIds,
     pendingConduitStartId,
@@ -255,6 +257,7 @@ export const PanelsLayer: React.FC<PanelsLayerProps> = React.memo(
               circuitLabel={`${panelCircuitsCount} circ`}
               formattedLabel={`${panel.name} (${panelCircuitsCount} C)`}
               rotationDeg={panel.rotation || 0}
+              showLabel={showLabels}
             />
 
             {/* Botón contextual flotante al seleccionar el tablero */}

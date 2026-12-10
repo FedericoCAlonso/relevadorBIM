@@ -10,12 +10,13 @@ import type { LayerInteractionGuards } from './layerTypes';
 interface BeamsLayerProps extends LayerInteractionGuards {
   beams: StructuralBeam[];
   zoom: number;
+  showLabels?: boolean;
   selectedBeamId: string | null;
   onBeamClick?: (id: string) => void;
 }
 
 export const BeamsLayer: React.FC<BeamsLayerProps> = React.memo(
-  ({ beams, zoom, selectedBeamId, onBeamClick, wasDraggingRecentlyRef, isInteractionBlocked }) => (
+  ({ beams, zoom, showLabels = true, selectedBeamId, onBeamClick, wasDraggingRecentlyRef, isInteractionBlocked }) => (
     <>
       {beams.map((beam) => {
         const poly = getBeamPolygon(beam);
@@ -43,16 +44,18 @@ export const BeamsLayer: React.FC<BeamsLayerProps> = React.memo(
               strokeWidth={isSelected ? 2 : 1}
               strokeDasharray="6 3"
             />
-            <text
-              x={midX}
-              y={midY}
-              textAnchor="middle"
-              dominantBaseline="central"
-              fontSize={9}
-              className="fill-slate-600 font-mono font-bold pointer-events-none select-none"
-            >
-              V {Math.round(beam.width * 100)}x{Math.round(beam.dropHeightM * 100)}
-            </text>
+            {showLabels && (
+              <text
+                x={midX}
+                y={midY}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={9}
+                className="fill-slate-600 font-mono font-bold pointer-events-none select-none"
+              >
+                V {Math.round(beam.width * 100)}x{Math.round(beam.dropHeightM * 100)}
+              </text>
+            )}
           </g>
         );
       })}

@@ -23,6 +23,7 @@ interface ConduitsLayerProps {
   spaces: Space[];
   elementsMap: Map<string, SpatialElectricalNode>;
   activeLevelId: string;
+  showLabels?: boolean;
   zoom: number;
   selectedConduitIds: ReadonlySet<string>;
   editingConduitRouteId: string | null;
@@ -43,6 +44,7 @@ export const ConduitsLayer: React.FC<ConduitsLayerProps> = React.memo(
     spaces,
     elementsMap,
     activeLevelId,
+    showLabels = true,
     zoom,
     selectedConduitIds,
     editingConduitRouteId,
@@ -114,19 +116,21 @@ export const ConduitsLayer: React.FC<ConduitsLayerProps> = React.memo(
               strokeLinejoin="round"
             />
             {/* Diámetro, vía de tendido y circuito de la cañería */}
-            <text
-              x={midX}
-              y={midY - 5}
-              textAnchor="middle"
-              fontSize={9}
-              fill={visual.labelColor}
-              className="font-mono font-bold pointer-events-none select-none"
-            >
-              {visual.planeGlyph} {visual.labelText}
-            </text>
+            {(showLabels || isSelected) && (
+              <text
+                x={midX}
+                y={midY - 5}
+                textAnchor="middle"
+                fontSize={9}
+                fill={visual.labelColor}
+                className="font-mono font-bold pointer-events-none select-none"
+              >
+                {visual.planeGlyph} {visual.labelText}
+              </text>
+            )}
 
             {/* Indicador de cota vertical en ORIGEN */}
-            {vertTrans.hasTransition && vertTrans.glyphTextFrom && (
+            {(showLabels || isSelected) && vertTrans.hasTransition && vertTrans.glyphTextFrom && (
               <g
                 transform={`translate(${p1.x + 8}, ${p1.y + (vertTrans.fromType === 'bajada' ? 12 : -8)})`}
                 className="pointer-events-none"
@@ -153,7 +157,7 @@ export const ConduitsLayer: React.FC<ConduitsLayerProps> = React.memo(
             )}
 
             {/* Indicador de cota vertical en DESTINO */}
-            {vertTrans.hasTransition && vertTrans.glyphTextTo && (
+            {(showLabels || isSelected) && vertTrans.hasTransition && vertTrans.glyphTextTo && (
               <g
                 transform={`translate(${p2.x + 8}, ${p2.y + (vertTrans.toType === 'bajada' ? 12 : -8)})`}
                 className="pointer-events-none"
@@ -180,7 +184,7 @@ export const ConduitsLayer: React.FC<ConduitsLayerProps> = React.memo(
             )}
 
             {/* Indicador de Montante Vertical / Pase de losa restante */}
-            {(conduit.isRiserTerminal ||
+            {(showLabels || isSelected) && (conduit.isRiserTerminal ||
               (typeof conduit.additionalLengthM === 'number' && conduit.additionalLengthM > 0)) && (
               <g transform={`translate(${p2.x + 8}, ${p2.y + 22})`} className="pointer-events-none">
                 <rect

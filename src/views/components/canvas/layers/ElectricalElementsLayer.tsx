@@ -34,6 +34,7 @@ interface ElectricalElementsLayerProps {
   walls: Wall[];
   verticesMap: Map<string, WallVertex>;
   labelDisplayMode: LabelDisplayMode;
+  showLabels?: boolean;
   zoom: number;
   selectedElementIds: ReadonlySet<string>;
   pendingConduitStartId: string | null;
@@ -65,6 +66,7 @@ export const ElectricalElementsLayer: React.FC<ElectricalElementsLayerProps> = R
     walls,
     verticesMap,
     labelDisplayMode,
+    showLabels = true,
     zoom,
     selectedElementIds,
     pendingConduitStartId,
@@ -301,10 +303,11 @@ export const ElectricalElementsLayer: React.FC<ElectricalElementsLayerProps> = R
               formattedLabel={formattedLabel}
               returnRef={element.returnRef}
               rotationDeg={element.rotation || 0}
+              showLabel={showLabels}
             />
 
             {/* Ficha técnica flotante para etiquetas / remates de caño */}
-            {isTerminalRef &&
+            {isTerminalRef && (showLabels || isSelected) &&
               (() => {
                 const badge = computeTerminalReferenceBadge({
                   element,

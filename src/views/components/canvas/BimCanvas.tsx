@@ -224,6 +224,10 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
     detachWallEndpoint,
     showDimensions,
     toggleDimensions,
+    layerVisibility,
+    toggleCanvasLayer,
+    applyCanvasLayerPreset,
+    resetCanvasLayers,
     deleteDimensionLine,
     labelDisplayMode,
     updateElectricalElement,
@@ -617,7 +621,7 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
           </pattern>
         </defs>
 
-        <rect width="100%" height="100%" fill="url(#grid-pattern)" />
+        {layerVisibility.grid && <rect width="100%" height="100%" fill="url(#grid-pattern)" />}
 
         <g transform={`translate(${pan.x}, ${pan.y})`}>
           {underlaySheet && underlaySheet.visible && (
@@ -638,177 +642,196 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
             />
           )}
 
-          <SpacesLayer
-            spaces={activeLevelSpaces}
-            verticesMap={verticesMap}
-            wallsMap={wallsMap}
-            zoom={zoom}
-            selectedSpaceId={selectedEntity?.type === 'space' ? selectedEntity.id : null}
-            overhangTargetSpaceId={isDrawingOverhang ? overhangSpaceId : null}
-            wasDraggingRecentlyRef={wasDraggingRecentlyRef}
-            isInteractionInterceptedRef={isInteractionInterceptedRef}
-            triggerPlacementRef={triggerPlacementRef}
-            onSpaceClick={onSpaceClick}
-            onResizeSpaceOrthogonal={resizeSpaceOrthogonal}
-            onStartMovingSpace={onStartMovingSpace}
-            onDeleteSpace={deleteSpace}
-          />
-          <VerticalPortalsLayer
-            items={visibleVerticalPortals}
-            levels={project.levels}
-            zoom={zoom}
-            selectedPortalId={selectedEntity?.type === 'vertical_portal' ? selectedEntity.id : null}
-            isArchitectureLocked={isArchitectureLocked}
-            wasDraggingRecentlyRef={wasDraggingRecentlyRef}
-            isInteractionInterceptedRef={isInteractionInterceptedRef}
-            isDraggingObjectRef={isDraggingObjectRef}
-            lastDragEndTimeRef={lastDragEndTimeRef}
-            triggerPlacementRef={triggerPlacementRef}
-            onSelectPortal={handleSelectPortal}
-            onUpdatePortal={updateVerticalPortal}
-          />
-          <BeamsLayer
-            beams={activeLevelBeams}
-            zoom={zoom}
-            selectedBeamId={selectedEntity?.type === 'beam' ? selectedEntity.id : null}
-            onBeamClick={onBeamClick}
-            wasDraggingRecentlyRef={wasDraggingRecentlyRef}
-            isInteractionBlocked={isInteractionBlocked}
-          />
-          <WallsLayer
-            walls={activeLevelWalls}
-            verticesMap={verticesMap}
-            zoom={zoom}
-            selectedWallId={selectedEntity?.type === 'wall' ? selectedEntity.id : null}
-            selectedWallIds={selectedEntityMap.get('wall')}
-            showDimensions={showDimensions}
-            isArchitectureLocked={isArchitectureLocked}
-            activeDrag={activeDrag}
-            activeDragWallId={activeDrag?.wallId ?? null}
-            activeDragEnd={activeDrag?.draggedEnd ?? null}
-            gripActions={wallGripActions}
-            wasDraggingRecentlyRef={wasDraggingRecentlyRef}
-            isInteractionInterceptedRef={isInteractionInterceptedRef}
-            triggerPlacementRef={triggerPlacementRef}
-            onWallClick={onWallClick}
-            onWallDoubleClick={onWallDoubleClick}
-          />
-          <OpeningsLayer
-            openings={project.openings}
-            wallsMap={wallsMap}
-            verticesMap={verticesMap}
-            activeLevelId={project.activeLevelId}
-            zoom={zoom}
-            selectedOpeningId={selectedEntity?.type === 'opening' ? selectedEntity.id : null}
-            wasDraggingRecentlyRef={wasDraggingRecentlyRef}
-            isInteractionInterceptedRef={isInteractionInterceptedRef}
-            triggerPlacementRef={triggerPlacementRef}
-            onOpeningClick={onOpeningClick}
-          />
-          <ColumnsLayer
-            columns={activeLevelColumns}
-            zoom={zoom}
-            selectedColumnId={selectedEntity?.type === 'column' ? selectedEntity.id : null}
-            onColumnClick={onColumnClick}
-            wasDraggingRecentlyRef={wasDraggingRecentlyRef}
-            isInteractionBlocked={isInteractionBlocked}
-          />
+          {layerVisibility.spaces && (
+            <SpacesLayer
+              spaces={activeLevelSpaces}
+              verticesMap={verticesMap}
+              wallsMap={wallsMap}
+              showLabels={layerVisibility.labels}
+              zoom={zoom}
+              selectedSpaceId={selectedEntity?.type === 'space' ? selectedEntity.id : null}
+              overhangTargetSpaceId={isDrawingOverhang ? overhangSpaceId : null}
+              wasDraggingRecentlyRef={wasDraggingRecentlyRef}
+              isInteractionInterceptedRef={isInteractionInterceptedRef}
+              triggerPlacementRef={triggerPlacementRef}
+              onSpaceClick={onSpaceClick}
+              onResizeSpaceOrthogonal={resizeSpaceOrthogonal}
+              onStartMovingSpace={onStartMovingSpace}
+              onDeleteSpace={deleteSpace}
+            />
+          )}
+          {layerVisibility.architecture && (
+            <>
+              <VerticalPortalsLayer
+                items={visibleVerticalPortals}
+                levels={project.levels}
+                zoom={zoom}
+                selectedPortalId={selectedEntity?.type === 'vertical_portal' ? selectedEntity.id : null}
+                isArchitectureLocked={isArchitectureLocked}
+                wasDraggingRecentlyRef={wasDraggingRecentlyRef}
+                isInteractionInterceptedRef={isInteractionInterceptedRef}
+                isDraggingObjectRef={isDraggingObjectRef}
+                lastDragEndTimeRef={lastDragEndTimeRef}
+                triggerPlacementRef={triggerPlacementRef}
+                onSelectPortal={handleSelectPortal}
+                onUpdatePortal={updateVerticalPortal}
+              />
+              <BeamsLayer
+                beams={activeLevelBeams}
+                zoom={zoom}
+                showLabels={layerVisibility.labels}
+                selectedBeamId={selectedEntity?.type === 'beam' ? selectedEntity.id : null}
+                onBeamClick={onBeamClick}
+                wasDraggingRecentlyRef={wasDraggingRecentlyRef}
+                isInteractionBlocked={isInteractionBlocked}
+              />
+              <WallsLayer
+                walls={activeLevelWalls}
+                verticesMap={verticesMap}
+                zoom={zoom}
+                selectedWallId={selectedEntity?.type === 'wall' ? selectedEntity.id : null}
+                selectedWallIds={selectedEntityMap.get('wall')}
+                showDimensions={showDimensions}
+                isArchitectureLocked={isArchitectureLocked}
+                activeDrag={activeDrag}
+                activeDragWallId={activeDrag?.wallId ?? null}
+                activeDragEnd={activeDrag?.draggedEnd ?? null}
+                gripActions={wallGripActions}
+                wasDraggingRecentlyRef={wasDraggingRecentlyRef}
+                isInteractionInterceptedRef={isInteractionInterceptedRef}
+                triggerPlacementRef={triggerPlacementRef}
+                onWallClick={onWallClick}
+                onWallDoubleClick={onWallDoubleClick}
+              />
+              <OpeningsLayer
+                openings={project.openings}
+                wallsMap={wallsMap}
+                verticesMap={verticesMap}
+                activeLevelId={project.activeLevelId}
+                zoom={zoom}
+                selectedOpeningId={selectedEntity?.type === 'opening' ? selectedEntity.id : null}
+                wasDraggingRecentlyRef={wasDraggingRecentlyRef}
+                isInteractionInterceptedRef={isInteractionInterceptedRef}
+                triggerPlacementRef={triggerPlacementRef}
+                onOpeningClick={onOpeningClick}
+              />
+              <ColumnsLayer
+                columns={activeLevelColumns}
+                zoom={zoom}
+                selectedColumnId={selectedEntity?.type === 'column' ? selectedEntity.id : null}
+                onColumnClick={onColumnClick}
+                wasDraggingRecentlyRef={wasDraggingRecentlyRef}
+                isInteractionBlocked={isInteractionBlocked}
+              />
+            </>
+          )}
           <PreviewRayLayer
             anchorVertex={activeAnchorVertex ?? null}
             distanceM={previewDistanceM}
             directionDeg={currentDirectionDeg}
             zoom={zoom}
           />
-          <ConduitsLayer
-            conduits={project.conduits}
-            circuits={project.circuits}
-            spaces={project.spaces}
-            elementsMap={elementsMap}
-            activeLevelId={project.activeLevelId}
-            zoom={zoom}
-            selectedConduitIds={selectedConduitIds}
-            editingConduitRouteId={editingConduitRouteId}
-            activeWaypointDragRef={activeWaypointDragRef}
-            isDraggingObjectRef={isDraggingObjectRef}
-            wasDraggingRecentlyRef={wasDraggingRecentlyRef}
-            isInteractionInterceptedRef={isInteractionInterceptedRef}
-            triggerPlacementRef={triggerPlacementRef}
-            onToggleSelectConduit={handleToggleSelectConduit}
-            onUpdateConduitWaypoint={onUpdateConduitWaypoint}
-            onRemoveConduitWaypoint={onRemoveConduitWaypoint}
-          />
-          <VerticesLayer
-            vertices={activeLevelVertices}
-            zoom={zoom}
-            activeAnchorVertexId={activeAnchorVertexId}
-            selectedWallId={selectedEntity?.type === 'wall' ? selectedEntity.id : null}
-            selectedWallVertexIds={selectedWallVertexIds}
-            sharedVertexIds={sharedVertexIds}
-            isArchitectureLocked={isArchitectureLocked}
-            isDraggingVertex={activeDrag !== null}
-            vertexActions={vertexDragActions}
-            wasDraggingRecentlyRef={wasDraggingRecentlyRef}
-            isInteractionInterceptedRef={isInteractionInterceptedRef}
-            triggerPlacementRef={triggerPlacementRef}
-            onSelectAnchor={setActiveAnchorVertexId}
-            onToggleVertexPin={toggleVertexPin}
-            onDetachWallEndpoint={detachWallEndpoint}
-          />
-          <ElectricalElementsLayer
-            elements={activeLevelElements}
-            circuits={project.circuits}
-            panels={project.panels}
-            conduits={project.conduits}
-            elementsMap={elementsMap}
-            levelsMap={levelsMap}
-            walls={activeLevelWalls}
-            verticesMap={verticesMap}
-            labelDisplayMode={labelDisplayMode}
-            zoom={zoom}
-            selectedElementIds={selectedElementIds}
-            pendingConduitStartId={pendingConduitStartId}
-            isConnectingConduit={isConnectingConduit}
-            isCalibratingUnderlay={isCalibratingUnderlay}
-            isAddingDimension={isAddingDimension}
-            isSnapEnabled={isSnapEnabled}
-            isNodeDragBlocked={isNodeDragBlocked}
-            activeNodeDragRef={activeNodeDragRef}
-            isDraggingObjectRef={isDraggingObjectRef}
-            lastDragEndTimeRef={lastDragEndTimeRef}
-            wasDraggingRecentlyRef={wasDraggingRecentlyRef}
-            isInteractionInterceptedRef={isInteractionInterceptedRef}
-            triggerPlacementRef={triggerPlacementRef}
-            onUpdateElement={updateElectricalElement}
-            onSelectElementAfterDrag={handleSelectElementAfterDrag}
-            onElectricalElementClick={onElectricalElementClick}
-            onElectricalElementDoubleClick={onElectricalElementDoubleClick}
-          />
-          <PanelsLayer
-            panels={activeLevelPanels}
-            circuits={project.circuits}
-            walls={activeLevelWalls}
-            verticesMap={verticesMap}
-            zoom={zoom}
-            selectedPanelIds={selectedPanelIds}
-            pendingConduitStartId={pendingConduitStartId}
-            isConnectingConduit={isConnectingConduit}
-            isCalibratingUnderlay={isCalibratingUnderlay}
-            isAddingDimension={isAddingDimension}
-            isSnapEnabled={isSnapEnabled}
-            isNodeDragBlocked={isNodeDragBlocked}
-            activeNodeDragRef={activeNodeDragRef}
-            isDraggingObjectRef={isDraggingObjectRef}
-            lastDragEndTimeRef={lastDragEndTimeRef}
-            wasDraggingRecentlyRef={wasDraggingRecentlyRef}
-            isInteractionInterceptedRef={isInteractionInterceptedRef}
-            triggerPlacementRef={triggerPlacementRef}
-            onUpdatePanel={updatePanel}
-            onSelectPanelAfterDrag={handleSelectPanelAfterDrag}
-            onElectricalElementClick={onElectricalElementClick}
-            onElectricalElementDoubleClick={onElectricalElementDoubleClick}
-            onPanelClick={onPanelClick}
-            onPanelDoubleClick={onPanelDoubleClick}
-          />
+          {layerVisibility.conduits && (
+            <ConduitsLayer
+              conduits={project.conduits}
+              circuits={project.circuits}
+              spaces={project.spaces}
+              elementsMap={elementsMap}
+              activeLevelId={project.activeLevelId}
+              showLabels={layerVisibility.labels}
+              zoom={zoom}
+              selectedConduitIds={selectedConduitIds}
+              editingConduitRouteId={editingConduitRouteId}
+              activeWaypointDragRef={activeWaypointDragRef}
+              isDraggingObjectRef={isDraggingObjectRef}
+              wasDraggingRecentlyRef={wasDraggingRecentlyRef}
+              isInteractionInterceptedRef={isInteractionInterceptedRef}
+              triggerPlacementRef={triggerPlacementRef}
+              onToggleSelectConduit={handleToggleSelectConduit}
+              onUpdateConduitWaypoint={onUpdateConduitWaypoint}
+              onRemoveConduitWaypoint={onRemoveConduitWaypoint}
+            />
+          )}
+          {layerVisibility.architecture && (
+            <VerticesLayer
+              vertices={activeLevelVertices}
+              zoom={zoom}
+              activeAnchorVertexId={activeAnchorVertexId}
+              selectedWallId={selectedEntity?.type === 'wall' ? selectedEntity.id : null}
+              selectedWallVertexIds={selectedWallVertexIds}
+              sharedVertexIds={sharedVertexIds}
+              isArchitectureLocked={isArchitectureLocked}
+              isDraggingVertex={activeDrag !== null}
+              vertexActions={vertexDragActions}
+              wasDraggingRecentlyRef={wasDraggingRecentlyRef}
+              isInteractionInterceptedRef={isInteractionInterceptedRef}
+              triggerPlacementRef={triggerPlacementRef}
+              onSelectAnchor={setActiveAnchorVertexId}
+              onToggleVertexPin={toggleVertexPin}
+              onDetachWallEndpoint={detachWallEndpoint}
+            />
+          )}
+          {layerVisibility.electrical && (
+            <>
+              <ElectricalElementsLayer
+                elements={activeLevelElements}
+                circuits={project.circuits}
+                panels={project.panels}
+                conduits={project.conduits}
+                elementsMap={elementsMap}
+                levelsMap={levelsMap}
+                walls={activeLevelWalls}
+                verticesMap={verticesMap}
+                labelDisplayMode={labelDisplayMode}
+                showLabels={layerVisibility.labels}
+                zoom={zoom}
+                selectedElementIds={selectedElementIds}
+                pendingConduitStartId={pendingConduitStartId}
+                isConnectingConduit={isConnectingConduit}
+                isCalibratingUnderlay={isCalibratingUnderlay}
+                isAddingDimension={isAddingDimension}
+                isSnapEnabled={isSnapEnabled}
+                isNodeDragBlocked={isNodeDragBlocked}
+                activeNodeDragRef={activeNodeDragRef}
+                isDraggingObjectRef={isDraggingObjectRef}
+                lastDragEndTimeRef={lastDragEndTimeRef}
+                wasDraggingRecentlyRef={wasDraggingRecentlyRef}
+                isInteractionInterceptedRef={isInteractionInterceptedRef}
+                triggerPlacementRef={triggerPlacementRef}
+                onUpdateElement={updateElectricalElement}
+                onSelectElementAfterDrag={handleSelectElementAfterDrag}
+                onElectricalElementClick={onElectricalElementClick}
+                onElectricalElementDoubleClick={onElectricalElementDoubleClick}
+              />
+              <PanelsLayer
+                panels={activeLevelPanels}
+                circuits={project.circuits}
+                walls={activeLevelWalls}
+                verticesMap={verticesMap}
+                showLabels={layerVisibility.labels}
+                zoom={zoom}
+                selectedPanelIds={selectedPanelIds}
+                pendingConduitStartId={pendingConduitStartId}
+                isConnectingConduit={isConnectingConduit}
+                isCalibratingUnderlay={isCalibratingUnderlay}
+                isAddingDimension={isAddingDimension}
+                isSnapEnabled={isSnapEnabled}
+                isNodeDragBlocked={isNodeDragBlocked}
+                activeNodeDragRef={activeNodeDragRef}
+                isDraggingObjectRef={isDraggingObjectRef}
+                lastDragEndTimeRef={lastDragEndTimeRef}
+                wasDraggingRecentlyRef={wasDraggingRecentlyRef}
+                isInteractionInterceptedRef={isInteractionInterceptedRef}
+                triggerPlacementRef={triggerPlacementRef}
+                onUpdatePanel={updatePanel}
+                onSelectPanelAfterDrag={handleSelectPanelAfterDrag}
+                onElectricalElementClick={onElectricalElementClick}
+                onElectricalElementDoubleClick={onElectricalElementDoubleClick}
+                onPanelClick={onPanelClick}
+                onPanelDoubleClick={onPanelDoubleClick}
+              />
+            </>
+          )}
           <DimensionsLayer
             dimensions={activeLevelDimensions}
             showDimensions={showDimensions}
@@ -949,6 +972,10 @@ export const BimCanvas: React.FC<BimCanvasProps> = ({
       <CanvasFloatingControls
         isDesktop={isDesktop}
         showDimensions={showDimensions}
+        layerVisibility={layerVisibility}
+        onToggleCanvasLayer={toggleCanvasLayer}
+        onApplyCanvasLayerPreset={applyCanvasLayerPreset}
+        onResetCanvasLayers={resetCanvasLayers}
         isOrthoMode={isOrthoMode}
         onToggleOrtho={toggleOrthoMode}
         isAddingDimension={isAddingDimension}
