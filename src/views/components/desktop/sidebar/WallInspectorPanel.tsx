@@ -53,10 +53,11 @@ import {
   type InspectorTabItem
 } from '../../common/InspectorPrimitives';
 
-type WallInspectorTab = 'general' | 'aberturas' | 'geometria';
+export type WallInspectorTab = 'general' | 'aberturas' | 'geometria';
 
 export interface WallInspectorPanelProps {
   selectedWall: Wall | null | undefined;
+  initialTab?: WallInspectorTab;
   allWalls?: ReadonlyArray<Wall>;
   verticesMap: Map<string, WallVertex>;
   allOpenings: ReadonlyArray<Opening>;
@@ -98,6 +99,7 @@ export interface WallInspectorPanelProps {
 export const WallInspectorPanel: React.FC<WallInspectorPanelProps> = React.memo(
   ({
     selectedWall,
+    initialTab = 'general',
     allWalls = [],
     verticesMap,
     allOpenings,
@@ -118,7 +120,7 @@ export const WallInspectorPanel: React.FC<WallInspectorPanelProps> = React.memo(
     onCurveWallBySagitta,
     onClose
   }) => {
-    const [activeTab, setActiveTab] = useState<WallInspectorTab>('general');
+    const [activeTab, setActiveTab] = useState<WallInspectorTab>(initialTab);
     const [openingOffset, setOpeningOffset] = useState(
       ARCHITECTURAL_OPENING_CONFIG.DEFAULT_OFFSET_M.toFixed(2)
     );

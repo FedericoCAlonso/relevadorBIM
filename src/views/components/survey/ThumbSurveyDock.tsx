@@ -768,6 +768,19 @@ export const ThumbSurveyDock: React.FC<ThumbSurveyDockProps> = ({
 
                 <button
                   type="button"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent('open-wall-edit-modal', { detail: { tab: 'geometria' } })
+                    )
+                  }
+                  className="flex items-center gap-1 px-3 py-2 bg-violet-600 hover:bg-violet-700 active:scale-95 text-white rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
+                  title="Achaflanar esquina (ochava) o curvar este muro"
+                >
+                  <span>Ochava / Curva</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => {
                     const event = new CustomEvent('open-opening-modal', { detail: { type: 'door' } });
                     window.dispatchEvent(event);

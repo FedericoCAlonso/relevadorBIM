@@ -10,25 +10,21 @@ import React, { useState, useEffect } from 'react';
 import {
   ARCHITECTURAL_WALL_CONFIG,
   ARCHITECTURAL_OPENING_CONFIG,
-  OPENING_TYPE_OPTIONS,
-  WALL_TYPE_OPTIONS,
-  WALL_JUSTIFICATION_OPTIONS
+  OPENING_TYPE_OPTIONS
 } from '../../../config';
 import { useProjectStore } from '../../../viewmodels/useProjectStore';
-import { getWallLength, type WallJustification } from '../../../models/architecture/Wall';
+import { getWallLength } from '../../../models/architecture/Wall';
 import type { OpeningType, OpeningSwing } from '../../../models/architecture/Opening';
 import {
   X,
   DoorOpen,
   ArrowLeftRight,
-  ArrowUpDown,
-  RotateCw,
-  RotateCcw,
-  Ruler,
-  MapPin,
-  Eye
+  ArrowUpDown
 } from 'lucide-react';
-import { useWallElevationStore } from '../../../viewmodels/useWallElevationViewModel';
+import {
+  WallInspectorPanel,
+  type WallInspectorTab
+} from '../desktop/sidebar/WallInspectorPanel';
 
 interface SurveyActionSheetsProps {
   showTeeModal: boolean;
@@ -59,6 +55,8 @@ export const SurveyActionSheets: React.FC<SurveyActionSheetsProps> = ({
     setActiveAnchorVertexId,
     toggleVertexPin,
     detachWallEndpoint,
+    chamferCornerVertex,
+    curveWallBySagitta,
     updateOpening,
     deleteOpening
   } = useProjectStore();
@@ -72,6 +70,7 @@ export const SurveyActionSheets: React.FC<SurveyActionSheetsProps> = ({
 
   const [isEditingOpeningMobile, setIsEditingOpeningMobile] = useState(false);
   const [isEditingWallMobile, setIsEditingWallMobile] = useState(false);
+  const [wallMobileTab, setWallMobileTab] = useState<WallInspectorTab>('general');
 
   // Formulario de Empalme en T
   const [teeOffset, setTeeOffset] = useState(ARCHITECTURAL_WALL_CONFIG.TEE_DEFAULT_OFFSET_M.toFixed(2));
@@ -97,7 +96,11 @@ export const SurveyActionSheets: React.FC<SurveyActionSheetsProps> = ({
     const handleTeeEvent = (e: any) => {
       if (e.detail?.refVertexId) setTeeRefVertex(e.detail.refVertexId);
     };
-    const handleOpenWallEdit = () => setIsEditingWallMobile(true);
+    const handleOpenWallEdit = (e: Event) => {
+      const detail = (e as CustomEvent<{ tab?: WallInspectorTab }>).detail;
+      setWallMobileTab(detail?.tab || 'general');
+      setIsEditingWallMobile(true);
+    };
     const handleOpenOpeningEdit = () => setIsEditingOpeningMobile(true);
 
     window.addEventListener('open-opening-modal', handleOpeningEvent);
@@ -142,365 +145,60 @@ export const SurveyActionSheets: React.FC<SurveyActionSheetsProps> = ({
 
   return (
     <>
-      {/* ─── MODAL DE EDICIÓN COMPLETA DE MURO (MÓVIL) ─── */}
-      {isEditingWallMobile && selectedWall && (() => {
-        const wallLen = getWallLength(selectedWall, verticesMap);
-
-        return (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Modificar Pared"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setIsEditingWallMobile(false);
-            }}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in"
-          >
-            <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 max-w-sm w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 space-y-3.5 animate-in slide-in-from-bottom sm:zoom-in-95">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 bg-blue-100 rounded-lg text-blue-700">
-                    <Ruler size={16} />
-                  </div>
-                  <h3 className="text-sm font-bold text-slate-900">Modificar Pared</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsEditingWallMobile(false)}
-                  aria-label="Cerrar edición de pared"
-                  className="p-2 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              {/* Longitud */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[10px] font-bold text-slate-500">LONGITUD DEL MURO</label>
-                  <span className="text-[10px] text-slate-400 font-mono">
-                    Anclar al estirar: {selectedWallAnchorMode === 'end' ? 'B' : selectedWallAnchorMode === 'center' ? 'Centro' : 'A'}
-                  </span>
-                </div>
-                <div className="relative">
-                  <input
-                    type="number"
-                    step="0.05"
-                    min="0.20"
-                    value={Number(wallLen.toFixed(2))}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value);
-                      if (val && val > 0) updateWallLength(selectedWall.id, val);
-                    }}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:bg-white outline-none pr-8"
-                  />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400 pointer-events-none">
-                    m
-                  </span>
-                </div>
-
-                {/* Selector de dirección al cambiar largo */}
-                <div className="grid grid-cols-3 gap-1 pt-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedWallAnchorMode('start')}
-                    className={`py-1.5 px-1.5 rounded-xl text-xs font-bold border transition-all text-center cursor-pointer ${
-                      selectedWallAnchorMode !== 'end' && selectedWallAnchorMode !== 'center'
-                        ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    Anclar A
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedWallAnchorMode('center')}
-                    className={`py-1.5 px-1.5 rounded-xl text-xs font-bold border transition-all text-center cursor-pointer ${
-                      selectedWallAnchorMode === 'center'
-                        ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    ↔ Centro
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedWallAnchorMode('end')}
-                    className={`py-1.5 px-1.5 rounded-xl text-xs font-bold border transition-all text-center cursor-pointer ${
-                      selectedWallAnchorMode === 'end'
-                        ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    Anclar B
-                  </button>
-                </div>
-
-                {/* Acciones de nodos A/B: fijar con candado o despegar de nodo compartido */}
-                {(() => {
-                  const vA = verticesMap.get(selectedWall.startVertexId);
-                  const vB = verticesMap.get(selectedWall.endVertexId);
-                  const isAShared =
-                    project.walls.filter(
-                      (w) =>
-                        w.startVertexId === selectedWall.startVertexId ||
-                        w.endVertexId === selectedWall.startVertexId
-                    ).length > 1;
-                  const isBShared =
-                    project.walls.filter(
-                      (w) =>
-                        w.startVertexId === selectedWall.endVertexId ||
-                        w.endVertexId === selectedWall.endVertexId
-                    ).length > 1;
-                  return (
-                    <div className="grid grid-cols-2 gap-1 pt-1.5">
-                      {vA && (
-                        <button
-                          type="button"
-                          onClick={() => toggleVertexPin(vA.id)}
-                          className={`py-1.5 px-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                            vA.isPinned
-                              ? 'bg-amber-100 text-amber-900 border-amber-400'
-                              : 'bg-white text-slate-700 border-slate-200'
-                          }`}
-                        >
-                          {vA.isPinned ? '🔒 A fijado' : 'Fijar A'}
-                        </button>
-                      )}
-                      {vB && (
-                        <button
-                          type="button"
-                          onClick={() => toggleVertexPin(vB.id)}
-                          className={`py-1.5 px-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                            vB.isPinned
-                              ? 'bg-amber-100 text-amber-900 border-amber-400'
-                              : 'bg-white text-slate-700 border-slate-200'
-                          }`}
-                        >
-                          {vB.isPinned ? '🔒 B fijado' : 'Fijar B'}
-                        </button>
-                      )}
-                      {isAShared && (
-                        <button
-                          type="button"
-                          onClick={() => detachWallEndpoint(selectedWall.id, selectedWall.startVertexId)}
-                          className="py-1.5 px-2 rounded-xl text-xs font-bold border bg-orange-50 text-orange-900 border-orange-300 cursor-pointer"
-                        >
-                          ✂ Despegar A
-                        </button>
-                      )}
-                      {isBShared && (
-                        <button
-                          type="button"
-                          onClick={() => detachWallEndpoint(selectedWall.id, selectedWall.endVertexId)}
-                          className="py-1.5 px-2 rounded-xl text-xs font-bold border bg-orange-50 text-orange-900 border-orange-300 cursor-pointer"
-                        >
-                          ✂ Despegar B
-                        </button>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {/* Ajuste fino por Deltas rápidos */}
-                <div className="grid grid-cols-4 gap-1 pt-1.5">
-                  {[-0.10, -0.05, 0.05, 0.10].map((delta) => {
-                    const sign = delta > 0 ? `+${delta.toFixed(2)}` : `${delta.toFixed(2)}`;
-                    return (
-                      <button
-                        key={delta}
-                        type="button"
-                        onClick={() => updateWallLength(selectedWall.id, Math.max(0.10, wallLen + delta))}
-                        className="py-1 px-1 rounded-xl text-xs font-mono font-bold border bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200 transition-colors text-center cursor-pointer"
-                      >
-                        {sign}m
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Espesor */}
-              <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">ESPESOR DEL MURO</label>
-                <div className="grid grid-cols-4 gap-1">
-                  {ARCHITECTURAL_WALL_CONFIG.THICKNESS_PRESETS.map((th) => (
-                    <button
-                      key={th}
-                      type="button"
-                      onClick={() => updateWall(selectedWall.id, { thickness: th })}
-                      className={`py-1.5 rounded-lg text-xs font-semibold border transition-all ${
-                        Math.abs(selectedWall.thickness - th) < 0.01
-                          ? 'bg-blue-600 text-white border-blue-700 font-bold'
-                          : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      {Math.round(th * 100)} cm
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Tipo de Cerramiento */}
-              <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">TIPO DE CERRAMIENTO</label>
-                <div className="grid grid-cols-2 gap-1">
-                  {WALL_TYPE_OPTIONS.map((wt) => (
-                    <button
-                      key={wt.id}
-                      type="button"
-                      onClick={() =>
-                        updateWall(selectedWall.id, {
-                          wallType: wt.id,
-                          height:
-                            wt.id === 'low_wall'
-                              ? selectedWall.height < 2.0
-                                ? selectedWall.height
-                                : ARCHITECTURAL_WALL_CONFIG.DEFAULT_LOW_WALL_HEIGHT_M
-                              : wt.id === 'railing'
-                              ? selectedWall.height < 2.0
-                                ? selectedWall.height
-                                : ARCHITECTURAL_WALL_CONFIG.DEFAULT_RAILING_HEIGHT_M
-                              : ARCHITECTURAL_WALL_CONFIG.DEFAULT_HEIGHT_M
-                        })
-                      }
-                      className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-all text-center truncate ${
-                        (selectedWall.wallType || 'standard') === wt.id
-                          ? 'bg-blue-600 text-white border-blue-700 font-bold'
-                          : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                      title={wt.label}
-                    >
-                      {wt.label}
-                    </button>
-                  ))}
-                </div>
-                {selectedWall.wallType === 'low_wall' && (
-                  <div className="mt-1.5 flex items-center justify-between bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1">
-                    <span className="text-[10px] font-bold text-slate-600">Altura:</span>
-                    <div className="flex items-center gap-1">
-                      <input
-                        type="number"
-                        step="0.05"
-                        min="0.20"
-                        max="2.50"
-                        value={selectedWall.height ?? ARCHITECTURAL_WALL_CONFIG.DEFAULT_LOW_WALL_HEIGHT_M}
-                        onChange={(e) => {
-                          const val = parseFloat(e.target.value);
-                          if (val > 0) updateWall(selectedWall.id, { height: val });
-                        }}
-                        className="w-16 font-mono font-bold text-xs text-right bg-transparent outline-none"
-                      />
-                      <span className="text-xs font-mono font-bold text-slate-400">m</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Referencia / Justificación */}
-              <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">REFERENCIA / JUSTIFICACIÓN</label>
-                <div className="grid grid-cols-3 gap-1">
-                  {WALL_JUSTIFICATION_OPTIONS.map((j) => (
-                    <button
-                      key={j.id}
-                      type="button"
-                      onClick={() => updateWall(selectedWall.id, { justification: j.id as WallJustification })}
-                      className={`py-1.5 rounded-lg text-xs font-semibold border transition-all text-center truncate ${
-                        (selectedWall.justification || 'center') === j.id
-                          ? 'bg-blue-600 text-white border-blue-700 font-bold'
-                          : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                      title={j.title}
-                    >
-                      {j.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Giro y Sentido */}
-              <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">ROTACIÓN Y DIRECCIÓN</label>
-                <div className="grid grid-cols-3 gap-1">
-                  <button
-                    type="button"
-                    onClick={() => rotateWall(selectedWall.id, -90)}
-                    className="flex items-center justify-center gap-1 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold text-slate-800"
-                  >
-                    <RotateCcw size={13} />
-                    <span>-90°</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => rotateWall(selectedWall.id, 90)}
-                    className="flex items-center justify-center gap-1 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold text-slate-800"
-                  >
-                    <RotateCw size={13} />
-                    <span>+90°</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => invertWallDirection(selectedWall.id)}
-                    className="flex items-center justify-center gap-1 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold text-slate-800"
-                  >
-                    <ArrowLeftRight size={13} />
-                    <span>Invertir</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Ver Alzado / Elevación 2D */}
-              <button
-                type="button"
-                onClick={() => {
-                  useWallElevationStore.getState().openElevation(selectedWall.id);
-                  setIsEditingWallMobile(false);
-                }}
-                className="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
-              >
-                <Eye size={14} />
-                <span>Ver Alzado / Elevación 2D</span>
-              </button>
-
-              {/* Anclaje */}
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveAnchorVertexId(selectedWall.endVertexId);
-                  setIsEditingWallMobile(false);
-                }}
-                className="w-full py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
-              >
-                <MapPin size={14} />
-                <span>Continuar trazando desde esta pared</span>
-              </button>
-
-              {/* Botones de acción */}
-              <div className="flex gap-2 pt-2 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => {
-                    deleteWall(selectedWall.id);
-                    setIsEditingWallMobile(false);
-                    setSelectedEntity(null);
-                  }}
-                  className="px-3 py-2 bg-red-50 text-red-700 hover:bg-red-100 rounded-xl text-xs font-bold transition-colors"
-                >
-                  Eliminar Muro
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsEditingWallMobile(false)}
-                  className="flex-1 py-2 bg-slate-900 text-white hover:bg-slate-800 rounded-xl text-xs font-bold transition-colors"
-                >
-                  Listo
-                </button>
-              </div>
-            </div>
+      {/* ─── MODAL DE EDICIÓN COMPLETA DE MURO (MÓVIL, UNIFICADO CON WALLINSPECTORPANEL) ─── */}
+      {isEditingWallMobile && selectedWall && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Modificar Pared"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsEditingWallMobile(false);
+          }}
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in"
+        >
+          <div className="bg-slate-50 rounded-t-3xl sm:rounded-2xl p-3 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 animate-in slide-in-from-bottom sm:zoom-in-95">
+            <WallInspectorPanel
+              key={`${selectedWall.id}-${wallMobileTab}`}
+              selectedWall={selectedWall}
+              initialTab={wallMobileTab}
+              allWalls={project.walls}
+              verticesMap={verticesMap}
+              allOpenings={project.openings}
+              selectedWallAnchorMode={selectedWallAnchorMode}
+              onUpdateWall={updateWall}
+              onUpdateWallLength={updateWallLength}
+              onRotateWall={rotateWall}
+              onInvertWallDirection={invertWallDirection}
+              onDeleteWall={(wallId) => {
+                deleteWall(wallId);
+                setIsEditingWallMobile(false);
+                setSelectedEntity(null);
+              }}
+              onSetWallAnchorMode={setSelectedWallAnchorMode}
+              onSetActiveAnchorVertexId={(vid) => {
+                setActiveAnchorVertexId(vid);
+                setIsEditingWallMobile(false);
+              }}
+              onToggleVertexPin={toggleVertexPin}
+              onDetachWallEndpoint={detachWallEndpoint}
+              onAddOpeningReferenced={addOpeningReferenced}
+              onDeleteOpening={deleteOpening}
+              onAddBranchWallFromOffset={addBranchWallFromOffset}
+              onChamferCornerVertex={(vertexId, distM) => {
+                const id = chamferCornerVertex(vertexId, distM);
+                if (id) setIsEditingWallMobile(false);
+                return id;
+              }}
+              onCurveWallBySagitta={(wallId, sagittaM, segments) => {
+                const ids = curveWallBySagitta(wallId, sagittaM, segments);
+                if (ids.length > 0) setIsEditingWallMobile(false);
+                return ids;
+              }}
+              onClose={() => setIsEditingWallMobile(false)}
+            />
           </div>
-        );
-      })()}
+        </div>
+      )}
 
       {/* ─── MODAL DE EDICIÓN COMPLETA DE ABERTURA (MÓVIL) ─── */}
       {isEditingOpeningMobile && selectedOpening && (() => {
